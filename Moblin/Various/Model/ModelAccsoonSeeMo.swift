@@ -2,17 +2,9 @@ import CoreMedia
 import Foundation
 
 extension Model {
-    func isAccsoonSeeMoCamera(cameraId: CameraId) -> Bool {
-        cameraId == accsoonSeeMoCameraId.uuidString
-    }
-
     func updateAccsoonSeeMoVideoSources() {
-        if ingests.accsoonSeeMoAttached {
-            videoSources.accsoonSeeMo = [
-                Camera(id: accsoonSeeMoCameraId.uuidString, name: accsoonSeeMoCameraName),
-            ]
-        } else {
-            videoSources.accsoonSeeMo = []
+        videoSources.accsoonSeeMo = database.accsoonSeeMo.devices.map { device in
+            Camera(id: device.id.uuidString, name: device.camera())
         }
     }
 
@@ -21,78 +13,86 @@ extension Model {
         updateAccsoonSeeMoMics()
     }
 
+    func getAccsoonSeeMoDevice(id: UUID) -> SettingsAccsoonSeeMoDevice? {
+        database.accsoonSeeMo.devices.first { device in
+            device.id == id
+        }
+    }
+
+    func getAccsoonSeeMoDevice(idString: String) -> SettingsAccsoonSeeMoDevice? {
+        database.accsoonSeeMo.devices.first { device in
+            idString == device.id.uuidString
+        }
+    }
+
     func reloadAccsoonSeeMo() {
         stopAccsoonSeeMo()
-        let accsoonSeeMo = AccsoonSeeMo(latency: database.accsoonSeeMo.latencySeconds(),
-                                        softwareDecoding: database.ingestsSoftwareVideoDecoding,
+        let accsoonSeeMo = AccsoonSeeMo(softwareDecoding: database.ingestsSoftwareVideoDecoding,
                                         colorRange: stream.colorRange,
                                         delegate: self)
-        accsoonSeeMo.start()
         ingests.accsoonSeeMo = accsoonSeeMo
+        accsoonSeeMo.start()
     }
 
     func stopAccsoonSeeMo() {
         ingests.accsoonSeeMo?.stop()
         ingests.accsoonSeeMo = nil
-        media.removeBufferedVideo(cameraId: accsoonSeeMoCameraId)
-        media.removeBufferedAudio(cameraId: accsoonSeeMoCameraId)
-        setAccsoonSeeMoAttached(value: false)
+        for device in database.accsoonSeeMo.devices {
+            media.removeBufferedVideo(cameraId: device.id)
+            media.removeBufferedAudio(cameraId: device.id)
+        }
     }
 
-    private func setAccsoonSeeMoAttached(value: Bool) {
-        guard value != ingests.accsoonSeeMoAttached else {
+    private func handleAccsoonSeeMoAttached(serialNumber: String) {
+        guard let accsoonSeeMo = ingests.accsoonSeeMo else {
             return
         }
-        ingests.accsoonSeeMoAttached = value
+        let device = database.accsoonSeeMo.getOrCreateDevice(serialNumber: serialNumber)
         updateAccsoonSeeMoVideoSourcesAndMics()
+        accsoonSeeMo.startDevice(serialNumber: serialNumber,
+                                 cameraId: device.id,
+                                 latency: device.latencySeconds())
     }
 }
 
 extension Model: AccsoonSeeMoDelegate {
-    nonisolated func accsoonSeeMoAttached() {
+    nonisolated func accsoonSeeMoAttached(serialNumber: String) {
         DispatchQueue.main.async {
-            guard self.ingests.accsoonSeeMo != nil else {
+            self.handleAccsoonSeeMoAttached(serialNumber: serialNumber)
+        }
+    }
+
+    nonisolated func accsoonSeeMoConnected(cameraId: UUID) {
+        DispatchQueue.main.async {
+            guard self.ingests.accsoonSeeMo != nil,
+                  let device = self.getAccsoonSeeMoDevice(id: cameraId)
+            else {
                 return
             }
-            self.setAccsoonSeeMoAttached(value: true)
+            let camera = device.camera()
+            self.makeToast(title: String(localized: "\(camera) connected"))
+            let latency = device.latencySeconds()
+            self.media.addBufferedVideo(cameraId: cameraId, name: camera, latency: latency)
+            self.media.addBufferedAudio(cameraId: cameraId, name: camera, latency: latency)
         }
     }
 
-    nonisolated func accsoonSeeMoDetached() {
+    nonisolated func accsoonSeeMoDisconnected(cameraId: UUID) {
         DispatchQueue.main.async {
-            self.setAccsoonSeeMoAttached(value: false)
-        }
-    }
-
-    nonisolated func accsoonSeeMoConnected() {
-        DispatchQueue.main.async {
-            guard self.ingests.accsoonSeeMo != nil else {
+            guard let device = self.getAccsoonSeeMoDevice(id: cameraId) else {
                 return
             }
-            self.makeToast(title: String(localized: "\(accsoonSeeMoCameraName) connected"))
-            let latency = self.database.accsoonSeeMo.latencySeconds()
-            self.media.addBufferedVideo(cameraId: accsoonSeeMoCameraId,
-                                        name: accsoonSeeMoCameraName,
-                                        latency: latency)
-            self.media.addBufferedAudio(cameraId: accsoonSeeMoCameraId,
-                                        name: accsoonSeeMoCameraName,
-                                        latency: latency)
+            self.makeToast(title: String(localized: "\(device.camera()) disconnected"))
+            self.media.removeBufferedVideo(cameraId: cameraId)
+            self.media.removeBufferedAudio(cameraId: cameraId)
         }
     }
 
-    nonisolated func accsoonSeeMoDisconnected() {
-        DispatchQueue.main.async {
-            self.makeToast(title: String(localized: "\(accsoonSeeMoCameraName) disconnected"))
-            self.media.removeBufferedVideo(cameraId: accsoonSeeMoCameraId)
-            self.media.removeBufferedAudio(cameraId: accsoonSeeMoCameraId)
-        }
+    nonisolated func accsoonSeeMoOnVideoBuffer(cameraId: UUID, _ sampleBuffer: CMSampleBuffer) {
+        media.appendBufferedVideoSampleBuffer(cameraId: cameraId, sampleBuffer: sampleBuffer)
     }
 
-    nonisolated func accsoonSeeMoOnVideoBuffer(_ sampleBuffer: CMSampleBuffer) {
-        media.appendBufferedVideoSampleBuffer(cameraId: accsoonSeeMoCameraId, sampleBuffer: sampleBuffer)
-    }
-
-    nonisolated func accsoonSeeMoOnAudioBuffer(_ sampleBuffer: CMSampleBuffer) {
-        media.appendBufferedAudioSampleBuffer(cameraId: accsoonSeeMoCameraId, sampleBuffer: sampleBuffer)
+    nonisolated func accsoonSeeMoOnAudioBuffer(cameraId: UUID, _ sampleBuffer: CMSampleBuffer) {
+        media.appendBufferedAudioSampleBuffer(cameraId: cameraId, sampleBuffer: sampleBuffer)
     }
 }

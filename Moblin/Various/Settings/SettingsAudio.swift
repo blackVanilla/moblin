@@ -115,7 +115,7 @@ class SettingsMicsMic: Codable, Identifiable, Equatable, ObservableObject, @unch
     }
 
     func isAccsoonSeeMo() -> Bool {
-        inputUid == accsoonSeeMoCameraId.uuidString
+        isAccsoonSeeMoCameraOrMic(camera: name) || inputUid == accsoonSeeMoFirstDeviceId.uuidString
     }
 
     enum CodingKeys: CodingKey {

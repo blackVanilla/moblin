@@ -207,7 +207,6 @@ class Ingests: ObservableObject {
     var whip: WhipServer?
     var whep: [WhepClient] = []
     var accsoonSeeMo: AccsoonSeeMo?
-    var accsoonSeeMoAttached = false
     @Published var speedAndTotal = noValue
 }
 
@@ -2800,13 +2799,12 @@ final class Model: NSObject, ObservableObject {
                                                 _ total: inout UInt64,
                                                 _ numberOfClients: inout Int)
     {
-        guard let accsoonSeeMo = ingests.accsoonSeeMo, ingests.accsoonSeeMoAttached else {
+        guard let accsoonSeeMo = ingests.accsoonSeeMo, accsoonSeeMo.isAnyDeviceAttached() else {
             return
         }
-        let stats = accsoonSeeMo.updateStats()
-        total += stats.total
-        speed += stats.speed
-        if activeBufferedVideoIds.contains(accsoonSeeMoCameraId) {
+        for stats in accsoonSeeMo.updateStats() {
+            total += stats.total
+            speed += stats.speed
             numberOfClients += 1
         }
         anyServerEnabled = true
@@ -3322,7 +3320,7 @@ final class Model: NSObject, ObservableObject {
             || whipServerEnabled()
             || !ingests.whep.isEmpty
             || !ingests.srt.isEmpty
-            || ingests.accsoonSeeMoAttached
+            || ingests.accsoonSeeMo?.isAnyDeviceAttached() == true
     }
 
     func isShowingStatusMoblink() -> Bool {

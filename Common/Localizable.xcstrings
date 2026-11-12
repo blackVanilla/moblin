@@ -30996,6 +30996,12 @@
         }
       }
     },
+    "Adapter" : {
+
+    },
+    "Adapters" : {
+
+    },
     "Adaptive bitrate" : {
       "localizations" : {
         "de" : {
@@ -34967,6 +34973,12 @@
           }
         }
       }
+    },
+    "an adapter" : {
+
+    },
+    "An adapter is added automatically the first time it is connected." : {
+
     },
     "An alerts widget shows various alerts (subscriptions, raids, ...)." : {
       "localizations" : {
@@ -227688,6 +227700,9 @@
           }
         }
       }
+    },
+    "Serial number" : {
+
     },
     "Serif" : {
       "localizations" : {

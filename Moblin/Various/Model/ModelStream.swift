@@ -727,7 +727,7 @@ extension Model {
             isNetwork = true
         } else if cameraId == screenCaptureCameraId, !isMac() {
             isNetwork = true
-        } else if cameraId == accsoonSeeMoCameraId {
+        } else if getAccsoonSeeMoDevice(id: cameraId) != nil {
             isNetwork = true
         }
         if isNetwork {
@@ -756,7 +756,7 @@ extension Model {
             isNetwork = true
         } else if cameraId == screenCaptureCameraId, !isMac() {
             isNetwork = true
-        } else if cameraId == accsoonSeeMoCameraId {
+        } else if getAccsoonSeeMoDevice(id: cameraId) != nil {
             isNetwork = true
         }
         if isNetwork {

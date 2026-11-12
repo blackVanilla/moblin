@@ -540,12 +540,11 @@ extension Model {
     }
 
     private func listAccsoonSeeMoMics() -> [SettingsMicsMic] {
-        guard ingests.accsoonSeeMoAttached else {
-            return []
+        database.accsoonSeeMo.devices.map {
+            SettingsMicsMic(name: $0.camera(),
+                            inputUid: $0.id.uuidString,
+                            connected: activeBufferedVideoIds.contains($0.id))
         }
-        return [SettingsMicsMic(name: accsoonSeeMoCameraName,
-                                inputUid: accsoonSeeMoCameraId.uuidString,
-                                connected: activeBufferedVideoIds.contains(accsoonSeeMoCameraId))]
     }
 
     private func listMediaPlayerMics() -> [SettingsMicsMic] {
@@ -617,8 +616,8 @@ extension Model {
             attachBufferedAudio(cameraId: getMediaPlayerMicCameraId(mic: mic), micId: mic.id)
         } else if mic.isScreenCapture() {
             attachBufferedAudio(cameraId: screenCaptureCameraId, micId: mic.id)
-        } else if mic.isAccsoonSeeMo() {
-            attachBufferedAudio(cameraId: accsoonSeeMoCameraId, micId: mic.id)
+        } else if isAccsoonSeeMoMic(mic: mic) {
+            attachBufferedAudio(cameraId: getAccsoonSeeMoMicCameraId(mic: mic), micId: mic.id)
         } else {
             selectMicDefault(mic: mic)
         }
@@ -674,6 +673,13 @@ extension Model {
         return getWhepStream(id: id) != nil
     }
 
+    private func isAccsoonSeeMoMic(mic: SettingsMicsMic) -> Bool {
+        guard let id = UUID(uuidString: mic.inputUid) else {
+            return false
+        }
+        return getAccsoonSeeMoDevice(id: id) != nil
+    }
+
     private func isMediaPlayerMic(mic: SettingsMicsMic) -> Bool {
         guard let id = UUID(uuidString: mic.inputUid) else {
             return false
@@ -703,6 +709,10 @@ extension Model {
 
     private func getWhepMicCameraId(mic: SettingsMicsMic) -> UUID? {
         getWhepStream(idString: mic.inputUid)?.id
+    }
+
+    private func getAccsoonSeeMoMicCameraId(mic: SettingsMicsMic) -> UUID? {
+        getAccsoonSeeMoDevice(idString: mic.inputUid)?.id
     }
 
     private func getMediaPlayerMicCameraId(mic: SettingsMicsMic) -> UUID? {
@@ -735,8 +745,8 @@ extension Model {
             media.setTalkback(cameraId: getMediaPlayerMicCameraId(mic: mic))
         } else if mic.isScreenCapture() {
             media.setTalkback(cameraId: screenCaptureCameraId)
-        } else if mic.isAccsoonSeeMo() {
-            media.setTalkback(cameraId: accsoonSeeMoCameraId)
+        } else if isAccsoonSeeMoMic(mic: mic) {
+            media.setTalkback(cameraId: getAccsoonSeeMoMicCameraId(mic: mic))
         } else {
             media.setTalkback(cameraId: nil)
         }

@@ -23,7 +23,7 @@ enum SettingsCameraId {
     case mediaPlayer(id: UUID)
     case external(id: CameraId, name: String)
     case screenCapture
-    case accsoonSeeMo
+    case accsoonSeeMo(id: UUID)
     case none
     case backTripleLowEnergy
     case backDualLowEnergy

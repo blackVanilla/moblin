@@ -6,12 +6,11 @@ let accsoonSeeMoQueue = DispatchQueue(label: "com.eerimoq.moblin.accsoon-seemo")
 private let accessoryProtocol = "com.accsoon.rtmsu"
 
 protocol AccsoonSeeMoDelegate: AnyObject {
-    func accsoonSeeMoAttached()
-    func accsoonSeeMoDetached()
-    func accsoonSeeMoConnected()
-    func accsoonSeeMoDisconnected()
-    func accsoonSeeMoOnVideoBuffer(_ sampleBuffer: CMSampleBuffer)
-    func accsoonSeeMoOnAudioBuffer(_ sampleBuffer: CMSampleBuffer)
+    func accsoonSeeMoAttached(serialNumber: String)
+    func accsoonSeeMoConnected(cameraId: UUID)
+    func accsoonSeeMoDisconnected(cameraId: UUID)
+    func accsoonSeeMoOnVideoBuffer(cameraId: UUID, _ sampleBuffer: CMSampleBuffer)
+    func accsoonSeeMoOnAudioBuffer(cameraId: UUID, _ sampleBuffer: CMSampleBuffer)
 }
 
 private protocol AccessoryConnectionDelegate: AnyObject {
@@ -145,14 +144,14 @@ private class AccessoryConnection: NSObject, StreamDelegate, @unchecked Sendable
     }
 }
 
-class AccsoonSeeMo: @unchecked Sendable {
+private class AccsoonSeeMoDevice: @unchecked Sendable {
+    private let accessory: EAAccessory
+    private let cameraId: UUID
     private let latency: Double
     private let softwareDecoding: Bool
     private let colorRange: SettingsStreamColorRange
     private weak var delegate: (any AccsoonSeeMoDelegate)?
     private var started = false
-    private var observers: [any NSObjectProtocol] = []
-    private var attached = false
     private let retryTimer = SimpleTimer(queue: accsoonSeeMoQueue)
     private var connection: AccessoryConnection?
     private var seeMoProtocol = AccsoonSeeMoProtocol()
@@ -172,11 +171,15 @@ class AccsoonSeeMo: @unchecked Sendable {
     private var pcmAudioBuffer: AVAudioPCMBuffer?
     private var audioDecoder: AVAudioConverter?
 
-    init(latency: Double,
+    init(accessory: EAAccessory,
+         cameraId: UUID,
+         latency: Double,
          softwareDecoding: Bool,
          colorRange: SettingsStreamColorRange,
-         delegate: any AccsoonSeeMoDelegate)
+         delegate: (any AccsoonSeeMoDelegate)?)
     {
+        self.accessory = accessory
+        self.cameraId = cameraId
         self.latency = latency
         self.softwareDecoding = softwareDecoding
         self.colorRange = colorRange
@@ -184,27 +187,13 @@ class AccsoonSeeMo: @unchecked Sendable {
     }
 
     func start() {
-        logger.debug("accsoon-seemo: Start")
-        EAAccessoryManager.shared().registerForLocalNotifications()
-        let center = NotificationCenter.default
-        for name in [Notification.Name.EAAccessoryDidConnect, .EAAccessoryDidDisconnect] {
-            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                self?.updateAccessory()
-            })
-        }
         accsoonSeeMoQueue.async {
             self.started = true
+            self.openConnection()
         }
-        updateAccessory()
     }
 
     func stop() {
-        logger.debug("accsoon-seemo: Stop")
-        for observer in observers {
-            NotificationCenter.default.removeObserver(observer)
-        }
-        observers.removeAll()
-        EAAccessoryManager.shared().unregisterForLocalNotifications()
         accsoonSeeMoQueue.async {
             self.started = false
             self.retryTimer.stop()
@@ -218,32 +207,18 @@ class AccsoonSeeMo: @unchecked Sendable {
         }
     }
 
-    private func updateAccessory() {
-        nonisolated(unsafe) let accessory = EAAccessoryManager.shared().connectedAccessories.first {
-            $0.protocolStrings.contains(accessoryProtocol)
-        }
-        accsoonSeeMoQueue.async {
-            self.handleAccessory(accessory: accessory)
-        }
-    }
-
-    private func handleAccessory(accessory: EAAccessory?) {
-        guard started else {
-            return
-        }
-        setAttached(value: accessory != nil)
-        guard let accessory else {
-            closeConnection()
-            return
-        }
-        guard connection == nil else {
+    private func openConnection() {
+        guard started, connection == nil else {
             return
         }
         guard let connection = AccessoryConnection(accessory: accessory) else {
-            updateAccessorySoon()
+            openConnectionSoon()
             return
         }
-        logger.info("accsoon-seemo: Connecting to \(accessory.name) \(accessory.firmwareRevision)")
+        logger.info("""
+        accsoon-seemo: Connecting to \(accessory.name) \(accessory.serialNumber) \
+        \(accessory.firmwareRevision)
+        """)
         self.connection = connection
         connection.delegate = self
         connection.start()
@@ -254,23 +229,9 @@ class AccsoonSeeMo: @unchecked Sendable {
         }
     }
 
-    private func updateAccessorySoon() {
+    private func openConnectionSoon() {
         retryTimer.startSingleShot(timeout: 1) { [weak self] in
-            DispatchQueue.main.async {
-                self?.updateAccessory()
-            }
-        }
-    }
-
-    private func setAttached(value: Bool) {
-        guard value != attached else {
-            return
-        }
-        attached = value
-        if attached {
-            delegate?.accsoonSeeMoAttached()
-        } else {
-            delegate?.accsoonSeeMoDetached()
+            self?.openConnection()
         }
     }
 
@@ -278,7 +239,7 @@ class AccsoonSeeMo: @unchecked Sendable {
         guard let connection else {
             return
         }
-        logger.info("accsoon-seemo: Disconnecting")
+        logger.info("accsoon-seemo: Disconnecting from \(accessory.serialNumber)")
         periodicTimer.stop()
         seeMoProtocol.disconnect()
         connection.stop(delay: 0.15)
@@ -301,7 +262,7 @@ class AccsoonSeeMo: @unchecked Sendable {
         }
         streaming = value
         if streaming {
-            delegate?.accsoonSeeMoConnected()
+            delegate?.accsoonSeeMoConnected(cameraId: cameraId)
         } else {
             videoDecoder?.stopRunning()
             videoDecoder = nil
@@ -312,7 +273,7 @@ class AccsoonSeeMo: @unchecked Sendable {
             firstTimestamp = nil
             adtsHeader = nil
             audioDecoder = nil
-            delegate?.accsoonSeeMoDisconnected()
+            delegate?.accsoonSeeMoDisconnected(cameraId: cameraId)
         }
     }
 
@@ -452,11 +413,11 @@ class AccsoonSeeMo: @unchecked Sendable {
         guard error == nil, let sampleBuffer = pcmAudioBuffer.makeSampleBuffer(presentationTimeStamp) else {
             return
         }
-        delegate?.accsoonSeeMoOnAudioBuffer(sampleBuffer)
+        delegate?.accsoonSeeMoOnAudioBuffer(cameraId: cameraId, sampleBuffer)
     }
 }
 
-extension AccsoonSeeMo: AccessoryConnectionDelegate {
+extension AccsoonSeeMoDevice: AccessoryConnectionDelegate {
     fileprivate func accessoryConnectionData(data: Data) {
         accsoonSeeMoQueue.async {
             self.bitrateStats.add(bytesTransferred: data.count)
@@ -473,12 +434,12 @@ extension AccsoonSeeMo: AccessoryConnectionDelegate {
             self.periodicTimer.stop()
             self.connection = nil
             self.setStreaming(value: false)
-            self.updateAccessorySoon()
+            self.openConnectionSoon()
         }
     }
 }
 
-extension AccsoonSeeMo: AccsoonSeeMoProtocolDelegate {
+extension AccsoonSeeMoDevice: AccsoonSeeMoProtocolDelegate {
     func accsoonSeeMoProtocolSend(data: Data) {
         connection?.send(data: data)
     }
@@ -497,8 +458,98 @@ extension AccsoonSeeMo: AccsoonSeeMoProtocolDelegate {
     }
 }
 
-extension AccsoonSeeMo: VideoDecoderDelegate {
+extension AccsoonSeeMoDevice: VideoDecoderDelegate {
     func videoDecoderOutputSampleBuffer(_: VideoDecoder, _ sampleBuffer: CMSampleBuffer) {
-        delegate?.accsoonSeeMoOnVideoBuffer(sampleBuffer)
+        delegate?.accsoonSeeMoOnVideoBuffer(cameraId: cameraId, sampleBuffer)
+    }
+}
+
+class AccsoonSeeMo: @unchecked Sendable {
+    private let softwareDecoding: Bool
+    private let colorRange: SettingsStreamColorRange
+    private weak var delegate: (any AccsoonSeeMoDelegate)?
+    private var observers: [any NSObjectProtocol] = []
+    private var accessories: [String: EAAccessory] = [:]
+    private var devices: [String: AccsoonSeeMoDevice] = [:]
+
+    init(softwareDecoding: Bool, colorRange: SettingsStreamColorRange, delegate: any AccsoonSeeMoDelegate) {
+        self.softwareDecoding = softwareDecoding
+        self.colorRange = colorRange
+        self.delegate = delegate
+    }
+
+    func start() {
+        logger.debug("accsoon-seemo: Start")
+        EAAccessoryManager.shared().registerForLocalNotifications()
+        let center = NotificationCenter.default
+        for name in [Notification.Name.EAAccessoryDidConnect, .EAAccessoryDidDisconnect] {
+            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.updateAccessories()
+            })
+        }
+        updateAccessories()
+    }
+
+    func stop() {
+        logger.debug("accsoon-seemo: Stop")
+        for observer in observers {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        observers.removeAll()
+        EAAccessoryManager.shared().unregisterForLocalNotifications()
+        for device in devices.values {
+            device.stop()
+        }
+        devices.removeAll()
+        accessories.removeAll()
+    }
+
+    func startDevice(serialNumber: String, cameraId: UUID, latency: Double) {
+        guard let accessory = accessories[serialNumber], devices[serialNumber] == nil else {
+            return
+        }
+        let device = AccsoonSeeMoDevice(accessory: accessory,
+                                        cameraId: cameraId,
+                                        latency: latency,
+                                        softwareDecoding: softwareDecoding,
+                                        colorRange: colorRange,
+                                        delegate: delegate)
+        devices[serialNumber] = device
+        device.start()
+    }
+
+    func isAnyDeviceAttached() -> Bool {
+        !accessories.isEmpty
+    }
+
+    func updateStats() -> [BitrateStatsInstant] {
+        devices.values.map { $0.updateStats() }
+    }
+
+    private func updateAccessories() {
+        var attachedAccessories: [String: EAAccessory] = [:]
+        for accessory in EAAccessoryManager.shared().connectedAccessories
+            where accessory.protocolStrings.contains(accessoryProtocol)
+        {
+            attachedAccessories[accsoonSeeMoSerialNumber(accessory: accessory)] = accessory
+        }
+        for (serialNumber, accessory) in accessories
+            where attachedAccessories[serialNumber]?.connectionID != accessory.connectionID
+        {
+            accessories.removeValue(forKey: serialNumber)
+            devices.removeValue(forKey: serialNumber)?.stop()
+        }
+        for (serialNumber, accessory) in attachedAccessories where accessories[serialNumber] == nil {
+            accessories[serialNumber] = accessory
+            delegate?.accsoonSeeMoAttached(serialNumber: serialNumber)
+        }
+    }
+}
+
+private func accsoonSeeMoSerialNumber(accessory: EAAccessory) -> String {
+    if accessory.serialNumber.isEmpty {
+        String(accessory.connectionID)
+    } else {
+        accessory.serialNumber
     }
 }

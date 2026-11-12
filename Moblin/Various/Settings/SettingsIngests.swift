@@ -567,10 +567,17 @@ class SettingsWhepClient: Codable, ObservableObject {
     }
 }
 
-class SettingsAccsoonSeeMo: Codable, ObservableObject {
+class SettingsAccsoonSeeMoDevice: Codable, Identifiable, ObservableObject, Named {
+    static let baseName = "HDMI"
+    var id: UUID = .init()
+    @Published var name: String = baseName
+    var serialNumber: String = ""
     @Published var latency: Int32 = 100
 
     enum CodingKeys: CodingKey {
+        case id
+        case name
+        case serialNumber
         case latency
     }
 
@@ -580,6 +587,9 @@ class SettingsAccsoonSeeMo: Codable, ObservableObject {
 
     func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(.id, id)
+        try container.encode(.name, name)
+        try container.encode(.serialNumber, serialNumber)
         try container.encode(.latency, latency)
     }
 
@@ -587,6 +597,47 @@ class SettingsAccsoonSeeMo: Codable, ObservableObject {
 
     required init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = container.decode(.id, UUID.self, .init())
+        name = container.decode(.name, String.self, Self.baseName)
+        serialNumber = container.decode(.serialNumber, String.self, "")
         latency = container.decode(.latency, Int32.self, 100)
+    }
+
+    func camera() -> String {
+        accsoonSeeMoCamera(name: name)
+    }
+}
+
+class SettingsAccsoonSeeMo: Codable, ObservableObject {
+    @Published var devices: [SettingsAccsoonSeeMoDevice] = []
+
+    enum CodingKeys: CodingKey {
+        case devices
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(.devices, devices)
+    }
+
+    init() {}
+
+    required init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        devices = container.decode(.devices, [SettingsAccsoonSeeMoDevice].self, [])
+    }
+
+    func getOrCreateDevice(serialNumber: String) -> SettingsAccsoonSeeMoDevice {
+        if let device = devices.first(where: { $0.serialNumber == serialNumber }) {
+            return device
+        }
+        let device = SettingsAccsoonSeeMoDevice()
+        if devices.isEmpty {
+            device.id = accsoonSeeMoFirstDeviceId
+        }
+        device.name = makeUniqueName(name: SettingsAccsoonSeeMoDevice.baseName, existingNames: devices)
+        device.serialNumber = serialNumber
+        devices.append(device)
+        return device
     }
 }

@@ -449,7 +449,11 @@ extension Model {
         case .screenCapture:
             attachBufferedCamera(cameraId: screenCaptureCameraId, scene: scene, resolver: resolver)
         case .accsoonSeeMo:
-            attachBufferedCamera(cameraId: accsoonSeeMoCameraId, scene: scene, resolver: resolver)
+            attachBufferedCamera(
+                cameraId: scene.videoSource.accsoonSeeMoCameraId,
+                scene: scene,
+                resolver: resolver
+            )
         case .backTripleLowEnergy:
             attachBackTripleLowEnergyCamera()
         case .backDualLowEnergy:
@@ -785,7 +789,7 @@ extension Model {
         case .whep:
             activeBufferedVideoIds.contains(scene.videoSource.whepCameraId)
         case .accsoonSeeMo:
-            activeBufferedVideoIds.contains(accsoonSeeMoCameraId)
+            activeBufferedVideoIds.contains(scene.videoSource.accsoonSeeMoCameraId)
         case .external:
             isExternalCameraConnected(cameraId: scene.videoSource.externalCameraId)
         default:

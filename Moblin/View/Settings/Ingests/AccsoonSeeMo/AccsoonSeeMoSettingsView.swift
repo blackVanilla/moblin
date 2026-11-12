@@ -1,8 +1,56 @@
 import SwiftUI
 
+private struct AccsoonSeeMoDeviceSettingsView: View {
+    let model: Model
+    @ObservedObject var accsoonSeeMo: SettingsAccsoonSeeMo
+    @ObservedObject var device: SettingsAccsoonSeeMoDevice
+
+    var body: some View {
+        NavigationLink {
+            Form {
+                Section {
+                    NameEditView(name: $device.name, existingNames: accsoonSeeMo.devices)
+                        .onChange(of: device.name) { _ in
+                            model.updateAccsoonSeeMoVideoSourcesAndMics()
+                        }
+                    TextItemLocalizedView(name: "Serial number", value: device.serialNumber)
+                }
+                Section {
+                    TextEditNavigationView(
+                        title: String(localized: "Latency"),
+                        value: String(device.latency),
+                        onChange: isValidIngestLatency,
+                        onSubmit: {
+                            guard let latency = Int32($0) else {
+                                return
+                            }
+                            device.latency = latency
+                            model.reloadAccsoonSeeMo()
+                        },
+                        footers: [String(localized: "5 or more milliseconds. 100 ms by default.")],
+                        keyboardType: .numbersAndPunctuation,
+                        valueFormat: { "\($0) ms" }
+                    )
+                } footer: {
+                    Text("The higher, the lower risk of stuttering.")
+                }
+            }
+            .navigationTitle("Adapter")
+        } label: {
+            Text(device.name)
+        }
+    }
+}
+
 struct AccsoonSeeMoSettingsView: View {
     let model: Model
     @ObservedObject var accsoonSeeMo: SettingsAccsoonSeeMo
+
+    private func deleteDevice(at indexes: IndexSet) {
+        accsoonSeeMo.devices.remove(atOffsets: indexes)
+        model.reloadAccsoonSeeMo()
+        model.updateAccsoonSeeMoVideoSourcesAndMics()
+    }
 
     var body: some View {
         NavigationLink {
@@ -14,28 +62,36 @@ struct AccsoonSeeMoSettingsView: View {
                     """)
                 }
                 Section {
-                    TextEditNavigationView(
-                        title: String(localized: "Latency"),
-                        value: String(accsoonSeeMo.latency),
-                        onChange: isValidIngestLatency,
-                        onSubmit: {
-                            guard let latency = Int32($0) else {
-                                return
-                            }
-                            accsoonSeeMo.latency = latency
-                            model.reloadAccsoonSeeMo()
-                        },
-                        footers: [String(localized: "5 or more milliseconds. 100 ms by default.")],
-                        keyboardType: .numbersAndPunctuation,
-                        valueFormat: { "\($0) ms" }
-                    )
+                    List {
+                        ForEach(accsoonSeeMo.devices) { device in
+                            AccsoonSeeMoDeviceSettingsView(model: model,
+                                                           accsoonSeeMo: accsoonSeeMo,
+                                                           device: device)
+                                .contextMenuDeleteButton {
+                                    if let offsets = makeOffsets(accsoonSeeMo.devices, device.id) {
+                                        deleteDevice(at: offsets)
+                                    }
+                                }
+                        }
+                        .onDelete(perform: deleteDevice)
+                    }
+                } header: {
+                    Text("Adapters")
                 } footer: {
-                    Text("The higher, the lower risk of stuttering.")
+                    VStack(alignment: .leading) {
+                        Text("An adapter is added automatically the first time it is connected.")
+                        Text("")
+                        SwipeLeftToDeleteHelpView(kind: String(localized: "an adapter"))
+                    }
                 }
             }
             .navigationTitle(String("Accsoon SeeMo"))
         } label: {
-            Text(String("Accsoon SeeMo"))
+            HStack {
+                Text(String("Accsoon SeeMo"))
+                Spacer()
+                GrayTextView(text: String(accsoonSeeMo.devices.count))
+            }
         }
     }
 }
