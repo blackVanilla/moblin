@@ -104,6 +104,7 @@ class SettingsMicsMic: Codable, Identifiable, Equatable, ObservableObject, @unch
 
     func isNetwork() -> Bool {
         isRtmp() || isSrtla() || isSrtClient() || isRist() || isRtsp() || isWhip() || isWhep()
+            || isAccsoonSeeMo()
     }
 
     func isMediaPlayer() -> Bool {
@@ -115,7 +116,7 @@ class SettingsMicsMic: Codable, Identifiable, Equatable, ObservableObject, @unch
     }
 
     func isAccsoonSeeMo() -> Bool {
-        isAccsoonSeeMoCameraOrMic(camera: name) || inputUid == accsoonSeeMoFirstDeviceId.uuidString
+        isAccsoonSeeMoCameraOrMic(camera: name)
     }
 
     enum CodingKeys: CodingKey {

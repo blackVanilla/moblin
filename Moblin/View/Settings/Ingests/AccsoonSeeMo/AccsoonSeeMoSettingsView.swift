@@ -25,7 +25,7 @@ private struct AccsoonSeeMoDeviceSettingsView: View {
                                 return
                             }
                             device.latency = latency
-                            model.reloadAccsoonSeeMo()
+                            model.restartAccsoonSeeMoDevice(device: device)
                         },
                         footers: [String(localized: "5 or more milliseconds. 100 ms by default.")],
                         keyboardType: .numbersAndPunctuation,
@@ -47,8 +47,10 @@ struct AccsoonSeeMoSettingsView: View {
     @ObservedObject var accsoonSeeMo: SettingsAccsoonSeeMo
 
     private func deleteDevice(at indexes: IndexSet) {
+        for index in indexes {
+            model.stopAccsoonSeeMoDevice(device: accsoonSeeMo.devices[index])
+        }
         accsoonSeeMo.devices.remove(atOffsets: indexes)
-        model.reloadAccsoonSeeMo()
         model.updateAccsoonSeeMoVideoSourcesAndMics()
     }
 

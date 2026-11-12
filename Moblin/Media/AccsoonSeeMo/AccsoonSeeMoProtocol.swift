@@ -8,12 +8,18 @@ private let rtmsFrameVersion: UInt8 = 1
 private let rtmsFrameChannelCommon: UInt8 = 0xFF
 private let rtmsFrameTypeCommand: UInt8 = 0
 private let rtmsFrameTypeMessage: UInt8 = 1
+private let rtmsFrameHeaderSize = 12
+private let rtmsCommandHeaderSize = 2
+private let rtmsMessageHeaderSize = 12
 private let rtmsClientUid: UInt32 = 0x4D6F_626C
 private let rtmsChannelMask: UInt8 = 1
 private let rtmsMessageChannel: UInt8 = 0
 private let rtmsMessageSubChannelVideo: UInt8 = 0
 private let rtmsMessageSubChannelAudio: UInt8 = 1
+private let videoMessageHeaderSize = 24
+private let audioMessageHeaderSize = 22
 private let videoFrameTypeConfiguration: UInt16 = 0xFF64
+private let maximumNumberOfReservedFragments = 64
 
 private enum RtmsCommand: UInt16 {
     case connect = 0x14
@@ -41,29 +47,64 @@ protocol AccsoonSeeMoProtocolDelegate: AnyObject {
     func accsoonSeeMoProtocolAudio(frame: AccsoonSeeMoAudioFrame)
 }
 
+private extension UnsafeRawBufferPointer {
+    func readUInt16Le(offset: Int) -> UInt16 {
+        UInt16(littleEndian: loadUnaligned(fromByteOffset: offset, as: UInt16.self))
+    }
+
+    func readUInt32Le(offset: Int) -> UInt32 {
+        UInt32(littleEndian: loadUnaligned(fromByteOffset: offset, as: UInt32.self))
+    }
+
+    func readUInt64Le(offset: Int) -> UInt64 {
+        UInt64(littleEndian: loadUnaligned(fromByteOffset: offset, as: UInt64.self))
+    }
+
+    func slice(from offset: Int, to endOffset: Int? = nil) -> UnsafeRawBufferPointer {
+        UnsafeRawBufferPointer(rebasing: self[offset ..< (endOffset ?? count)])
+    }
+}
+
+private struct Message {
+    let header: Data
+    let payload: Data
+}
+
 private struct MessageAssembler {
+    private let headerSize: Int
     private var messageId: UInt32 = 0
     private var numberOfFragments = 0
     private var nextFragment = 0
-    private var data = Data()
+    private var header = Data()
+    private var payload = Data()
     private var latestMessageIds: [UInt32] = []
 
-    mutating func append(messageId: UInt32, numberOfFragments: Int, fragment: Int, payload: Data) -> Data? {
+    init(headerSize: Int) {
+        self.headerSize = headerSize
+    }
+
+    mutating func append(messageId: UInt32,
+                         numberOfFragments: Int,
+                         fragment: Int,
+                         bytes: UnsafeRawBufferPointer) -> Message?
+    {
         guard !latestMessageIds.contains(messageId) else {
             return nil
         }
         if fragment == 0 {
             self.messageId = messageId
             self.numberOfFragments = numberOfFragments
-            nextFragment = 1
-            data = payload
-        } else if messageId == self.messageId, fragment == nextFragment {
-            nextFragment += 1
-            data += payload
-        } else {
+            nextFragment = 0
+            header = Data()
+            payload = Data(capacity: min(numberOfFragments, maximumNumberOfReservedFragments) * bytes.count)
+        } else if messageId != self.messageId || fragment != nextFragment {
             self.numberOfFragments = 0
             return nil
         }
+        nextFragment += 1
+        let headerCount = min(headerSize - header.count, bytes.count)
+        header.append(bytes.slice(from: 0, to: headerCount).assumingMemoryBound(to: UInt8.self))
+        payload.append(bytes.slice(from: headerCount).assumingMemoryBound(to: UInt8.self))
         guard self.numberOfFragments > 0, nextFragment == self.numberOfFragments else {
             return nil
         }
@@ -72,7 +113,12 @@ private struct MessageAssembler {
         if latestMessageIds.count > 8 {
             latestMessageIds.removeFirst()
         }
-        return data
+        guard header.count == headerSize else {
+            return nil
+        }
+        let message = Message(header: header, payload: payload)
+        payload = Data()
+        return message
     }
 }
 
@@ -81,37 +127,30 @@ class AccsoonSeeMoProtocol {
     private var buffer = Data()
     private var connected = false
     private var latestProbeTime: ContinuousClock.Instant?
-    private var latestConnectTime: ContinuousClock.Instant?
-    private var video = MessageAssembler()
-    private var audio = MessageAssembler()
+    private var video = MessageAssembler(headerSize: videoMessageHeaderSize)
+    private var audio = MessageAssembler(headerSize: audioMessageHeaderSize)
 
     func handleData(data: Data, now: ContinuousClock.Instant) {
-        buffer += data
-        var offset = 0
-        while buffer.count - offset >= usbFrameHeaderSize {
-            guard buffer.getFourBytesLe(offset: offset) == usbFrameMagic else {
-                offset += 1
-                continue
-            }
-            let length = Int(buffer[offset + 6]) | Int(buffer[offset + 7]) << 8
-            let endOffset = offset + usbFrameHeaderSize + length
-            guard buffer.count >= endOffset else {
-                break
-            }
-            if buffer[offset + 4] == usbFrameTypeRtms {
-                let frame = buffer.subdata(in: offset + usbFrameHeaderSize ..< endOffset)
-                handleRtmsFrame(frame: frame, now: now)
-            }
-            offset = endOffset
+        if buffer.isEmpty {
+            buffer = data
+        } else {
+            buffer.append(data)
         }
-        buffer = buffer.subdata(in: offset ..< buffer.count)
+        let offset = buffer.withUnsafeBytes { bytes in
+            handleUsbFrames(bytes: bytes, now: now)
+        }
+        if offset == buffer.count {
+            buffer = Data()
+        } else if offset > 0 {
+            buffer = buffer.subdata(in: buffer.startIndex + offset ..< buffer.endIndex)
+        }
     }
 
-    func periodic(now: ContinuousClock.Instant) {
-        guard connected, let latestConnectTime, latestConnectTime.duration(to: now) >= .seconds(1) else {
+    func keepAlive() {
+        guard connected else {
             return
         }
-        sendConnect(now: now)
+        sendConnect()
     }
 
     func disconnect() {
@@ -122,32 +161,50 @@ class AccsoonSeeMoProtocol {
         sendCommand(command: .disconnect, payload: Data([0]))
     }
 
-    private func handleRtmsFrame(frame: Data, now: ContinuousClock.Instant) {
-        let reader = ByteReader(data: frame)
-        do {
-            guard try reader.readUInt32Le() == rtmsFrameMagic else {
-                return
+    private func handleUsbFrames(bytes: UnsafeRawBufferPointer, now: ContinuousClock.Instant) -> Int {
+        var offset = 0
+        while bytes.count - offset >= usbFrameHeaderSize {
+            guard bytes.readUInt32Le(offset: offset) == usbFrameMagic else {
+                offset += 1
+                continue
             }
-            try reader.skipBytes(6)
-            let type = try reader.readUInt8()
-            try reader.skipBytes(1)
-            switch type {
-            case rtmsFrameTypeCommand:
-                try handleCommand(reader: reader, now: now)
-            case rtmsFrameTypeMessage:
-                try handleMessage(reader: reader)
-            default:
+            let payloadOffset = offset + usbFrameHeaderSize
+            let endOffset = payloadOffset + Int(bytes.readUInt16Le(offset: offset + 6))
+            guard bytes.count >= endOffset else {
                 break
             }
-        } catch {}
+            if bytes[offset + 4] == usbFrameTypeRtms {
+                handleRtmsFrame(frame: bytes.slice(from: payloadOffset, to: endOffset), now: now)
+            }
+            offset = endOffset
+        }
+        return offset
     }
 
-    private func handleCommand(reader: ByteReader, now: ContinuousClock.Instant) throws {
-        switch try RtmsCommand(rawValue: reader.readUInt16Le()) {
+    private func handleRtmsFrame(frame: UnsafeRawBufferPointer, now: ContinuousClock.Instant) {
+        guard frame.count >= rtmsFrameHeaderSize, frame.readUInt32Le(offset: 0) == rtmsFrameMagic else {
+            return
+        }
+        let body = frame.slice(from: rtmsFrameHeaderSize)
+        switch frame[10] {
+        case rtmsFrameTypeCommand:
+            handleCommand(body: body, now: now)
+        case rtmsFrameTypeMessage:
+            handleMessage(body: body)
+        default:
+            break
+        }
+    }
+
+    private func handleCommand(body: UnsafeRawBufferPointer, now: ContinuousClock.Instant) {
+        guard body.count >= rtmsCommandHeaderSize else {
+            return
+        }
+        switch RtmsCommand(rawValue: body.readUInt16Le(offset: 0)) {
         case .beacon:
             handleBeacon(now: now)
         case .profile:
-            handleProfile(now: now)
+            handleProfile()
         default:
             break
         }
@@ -164,81 +221,68 @@ class AccsoonSeeMoProtocol {
         sendCommand(command: .probe)
     }
 
-    private func handleProfile(now: ContinuousClock.Instant) {
+    private func handleProfile() {
         guard !connected else {
             return
         }
         connected = true
-        sendConnect(now: now)
+        sendConnect()
     }
 
-    private func handleMessage(reader: ByteReader) throws {
-        let messageId = try reader.readUInt32Le()
-        let numberOfFragments = try Int(reader.readUInt16Le())
-        let fragment = try Int(reader.readUInt16Le())
-        let channel = try reader.readUInt8()
-        let subChannel = try reader.readUInt8()
-        try reader.skipBytes(2)
-        guard channel == rtmsMessageChannel else {
+    private func handleMessage(body: UnsafeRawBufferPointer) {
+        guard body.count >= rtmsMessageHeaderSize, body[8] == rtmsMessageChannel else {
             return
         }
-        let payload = try reader.readBytes(reader.bytesAvailable)
-        switch subChannel {
+        let messageId = body.readUInt32Le(offset: 0)
+        let numberOfFragments = Int(body.readUInt16Le(offset: 4))
+        let fragment = Int(body.readUInt16Le(offset: 6))
+        let bytes = body.slice(from: rtmsMessageHeaderSize)
+        switch body[9] {
         case rtmsMessageSubChannelVideo:
             if let message = video.append(messageId: messageId,
                                           numberOfFragments: numberOfFragments,
                                           fragment: fragment,
-                                          payload: payload)
+                                          bytes: bytes)
             {
-                try handleVideoMessage(message: message)
+                handleVideoMessage(message: message)
             }
         case rtmsMessageSubChannelAudio:
             if let message = audio.append(messageId: messageId,
                                           numberOfFragments: numberOfFragments,
                                           fragment: fragment,
-                                          payload: payload)
+                                          bytes: bytes)
             {
-                try handleAudioMessage(message: message)
+                handleAudioMessage(message: message)
             }
         default:
             break
         }
     }
 
-    private func handleVideoMessage(message: Data) throws {
-        let reader = ByteReader(data: message)
-        let timestamp = try readUInt64Le(reader: reader)
-        try reader.skipBytes(2)
-        let frameType = try reader.readUInt16Le()
-        try reader.skipBytes(4)
-        let sequence = try reader.readUInt32Le()
-        let length = try Int(reader.readUInt32Le())
-        let data = try reader.readBytes(min(length, reader.bytesAvailable))
+    private func handleVideoMessage(message: Message) {
+        let (timestamp, frameType, sequence, length) = message.header.withUnsafeBytes { header in
+            (header.readUInt64Le(offset: 0),
+             header.readUInt16Le(offset: 10),
+             header.readUInt32Le(offset: 16),
+             Int(header.readUInt32Le(offset: 20)))
+        }
         delegate?.accsoonSeeMoProtocolVideo(frame: .init(
             timestamp: timestamp,
             sequence: sequence,
             isConfiguration: frameType == videoFrameTypeConfiguration,
-            data: data
+            data: message.payload.prefix(length)
         ))
     }
 
-    private func handleAudioMessage(message: Data) throws {
-        let reader = ByteReader(data: message)
-        let timestamp = try readUInt64Le(reader: reader)
-        try reader.skipBytes(10)
-        let length = try Int(reader.readUInt32Le())
-        let data = try reader.readBytes(min(length, reader.bytesAvailable))
-        delegate?.accsoonSeeMoProtocolAudio(frame: .init(timestamp: timestamp, data: data))
+    private func handleAudioMessage(message: Message) {
+        let (timestamp, length) = message.header.withUnsafeBytes { header in
+            (header.readUInt64Le(offset: 0), Int(header.readUInt32Le(offset: 18)))
+        }
+        delegate?.accsoonSeeMoProtocolAudio(frame: .init(timestamp: timestamp,
+                                                         data: message.payload.prefix(length)))
     }
 
-    private func readUInt64Le(reader: ByteReader) throws -> UInt64 {
-        let low = try reader.readUInt32Le()
-        let high = try reader.readUInt32Le()
-        return UInt64(high) << 32 | UInt64(low)
-    }
-
-    private func sendConnect(now: ContinuousClock.Instant) {
-        latestConnectTime = now
+    private func sendConnect() {
         sendCommand(command: .connect, payload: Data([rtmsChannelMask]))
     }
 

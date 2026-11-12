@@ -632,9 +632,6 @@ class SettingsAccsoonSeeMo: Codable, ObservableObject {
             return device
         }
         let device = SettingsAccsoonSeeMoDevice()
-        if devices.isEmpty {
-            device.id = accsoonSeeMoFirstDeviceId
-        }
         device.name = makeUniqueName(name: SettingsAccsoonSeeMoDevice.baseName, existingNames: devices)
         device.serialNumber = serialNumber
         devices.append(device)

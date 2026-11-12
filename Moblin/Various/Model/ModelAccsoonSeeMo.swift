@@ -26,9 +26,21 @@ extension Model {
     }
 
     func reloadAccsoonSeeMo() {
+        let softwareDecoding = database.ingestsSoftwareVideoDecoding
+        let colorRange = stream.colorRange
+        if let accsoonSeeMo = ingests.accsoonSeeMo,
+           accsoonSeeMo.softwareDecoding == softwareDecoding,
+           accsoonSeeMo.colorRange == colorRange
+        {
+            for cameraId in accsoonSeeMo.getStreamingCameraIds() {
+                removeAccsoonSeeMoBuffers(cameraId: cameraId)
+                addAccsoonSeeMoBuffers(cameraId: cameraId)
+            }
+            return
+        }
         stopAccsoonSeeMo()
-        let accsoonSeeMo = AccsoonSeeMo(softwareDecoding: database.ingestsSoftwareVideoDecoding,
-                                        colorRange: stream.colorRange,
+        let accsoonSeeMo = AccsoonSeeMo(softwareDecoding: softwareDecoding,
+                                        colorRange: colorRange,
                                         delegate: self)
         ingests.accsoonSeeMo = accsoonSeeMo
         accsoonSeeMo.start()
@@ -37,55 +49,56 @@ extension Model {
     func stopAccsoonSeeMo() {
         ingests.accsoonSeeMo?.stop()
         ingests.accsoonSeeMo = nil
-        for device in database.accsoonSeeMo.devices {
-            media.removeBufferedVideo(cameraId: device.id)
-            media.removeBufferedAudio(cameraId: device.id)
-        }
     }
 
-    private func handleAccsoonSeeMoAttached(serialNumber: String) {
-        guard let accsoonSeeMo = ingests.accsoonSeeMo else {
+    func restartAccsoonSeeMoDevice(device: SettingsAccsoonSeeMoDevice) {
+        stopAccsoonSeeMoDevice(device: device)
+        ingests.accsoonSeeMo?.startDevice(serialNumber: device.serialNumber,
+                                          cameraId: device.id,
+                                          latency: device.latencySeconds())
+    }
+
+    func stopAccsoonSeeMoDevice(device: SettingsAccsoonSeeMoDevice) {
+        ingests.accsoonSeeMo?.stopDevice(serialNumber: device.serialNumber)
+    }
+
+    private func addAccsoonSeeMoBuffers(cameraId: UUID) {
+        guard let device = getAccsoonSeeMoDevice(id: cameraId) else {
             return
         }
-        let device = database.accsoonSeeMo.getOrCreateDevice(serialNumber: serialNumber)
-        updateAccsoonSeeMoVideoSourcesAndMics()
-        accsoonSeeMo.startDevice(serialNumber: serialNumber,
-                                 cameraId: device.id,
-                                 latency: device.latencySeconds())
+        let camera = device.camera()
+        let latency = device.latencySeconds()
+        media.addBufferedVideo(cameraId: cameraId, name: camera, latency: latency)
+        media.addBufferedAudio(cameraId: cameraId, name: camera, latency: latency)
+    }
+
+    private func removeAccsoonSeeMoBuffers(cameraId: UUID) {
+        media.removeBufferedVideo(cameraId: cameraId)
+        media.removeBufferedAudio(cameraId: cameraId)
     }
 }
 
 extension Model: AccsoonSeeMoDelegate {
-    nonisolated func accsoonSeeMoAttached(serialNumber: String) {
-        DispatchQueue.main.async {
-            self.handleAccsoonSeeMoAttached(serialNumber: serialNumber)
-        }
+    func accsoonSeeMoAttached(serialNumber: String) {
+        let device = database.accsoonSeeMo.getOrCreateDevice(serialNumber: serialNumber)
+        updateAccsoonSeeMoVideoSourcesAndMics()
+        ingests.accsoonSeeMo?.startDevice(serialNumber: serialNumber,
+                                          cameraId: device.id,
+                                          latency: device.latencySeconds())
     }
 
-    nonisolated func accsoonSeeMoConnected(cameraId: UUID) {
-        DispatchQueue.main.async {
-            guard self.ingests.accsoonSeeMo != nil,
-                  let device = self.getAccsoonSeeMoDevice(id: cameraId)
-            else {
-                return
-            }
-            let camera = device.camera()
-            self.makeToast(title: String(localized: "\(camera) connected"))
-            let latency = device.latencySeconds()
-            self.media.addBufferedVideo(cameraId: cameraId, name: camera, latency: latency)
-            self.media.addBufferedAudio(cameraId: cameraId, name: camera, latency: latency)
+    func accsoonSeeMoConnected(cameraId: UUID) {
+        if let device = getAccsoonSeeMoDevice(id: cameraId) {
+            makeToast(title: String(localized: "\(device.camera()) connected"))
         }
+        addAccsoonSeeMoBuffers(cameraId: cameraId)
     }
 
-    nonisolated func accsoonSeeMoDisconnected(cameraId: UUID) {
-        DispatchQueue.main.async {
-            guard let device = self.getAccsoonSeeMoDevice(id: cameraId) else {
-                return
-            }
-            self.makeToast(title: String(localized: "\(device.camera()) disconnected"))
-            self.media.removeBufferedVideo(cameraId: cameraId)
-            self.media.removeBufferedAudio(cameraId: cameraId)
+    func accsoonSeeMoDisconnected(cameraId: UUID) {
+        if let device = getAccsoonSeeMoDevice(id: cameraId) {
+            makeToast(title: String(localized: "\(device.camera()) disconnected"))
         }
+        removeAccsoonSeeMoBuffers(cameraId: cameraId)
     }
 
     nonisolated func accsoonSeeMoOnVideoBuffer(cameraId: UUID, _ sampleBuffer: CMSampleBuffer) {

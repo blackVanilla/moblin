@@ -113,7 +113,6 @@ let noneCameraName = String(localized: "None")
 let screenCaptureCameraName = String(localized: "Screen capture")
 let noneCameraId = UUID(uuidString: "00000000-feed-b1ac-cafe-000000000000")!
 let screenCaptureCameraId = UUID(uuidString: "00000000-cafe-babe-beef-000000000000")!
-let accsoonSeeMoFirstDeviceId = UUID(uuidString: "00000000-cafe-f00d-beef-000000000000")!
 private let backTripleLowEnergyCameraBaseName = String(localized: "Triple (low power)")
 private let backDualLowEnergyCameraBaseName = String(localized: "Dual (low power)")
 private let backWideDualLowEnergyCameraBaseName = String(localized: "Wide dual (low power)")

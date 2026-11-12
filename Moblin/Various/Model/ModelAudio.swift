@@ -212,7 +212,10 @@ extension Model {
     }
 
     func updateAccsoonSeeMoMics() {
-        syncMics(found: listAccsoonSeeMoMics(), isKind: { $0.isAccsoonSeeMo() }, removeMissing: true)
+        syncMics(found: listAccsoonSeeMoMics(),
+                 isKind: { $0.isAccsoonSeeMo() },
+                 removeMissing: true,
+                 insertFirst: false)
     }
 
     func updateMediaPlayerMics() {

@@ -3030,7 +3030,7 @@ struct SettingsVideoSource {
     var rtspCameraId: UUID = .init()
     var whipCameraId: UUID = .init()
     var whepCameraId: UUID = .init()
-    var accsoonSeeMoCameraId: UUID = accsoonSeeMoFirstDeviceId
+    var accsoonSeeMoCameraId: UUID = .init()
     var mediaPlayerCameraId: UUID = .init()
     var externalCameraId: CameraId = ""
     var externalCameraName: String = ""
@@ -3050,7 +3050,7 @@ struct SettingsVideoSource {
         rtspCameraId = container.decode(.rtspCameraId, UUID.self, .init())
         whipCameraId = container.decode(.whipCameraId, UUID.self, .init())
         whepCameraId = container.decode(.whepCameraId, UUID.self, .init())
-        accsoonSeeMoCameraId = container.decode(.accsoonSeeMoCameraId, UUID.self, accsoonSeeMoFirstDeviceId)
+        accsoonSeeMoCameraId = container.decode(.accsoonSeeMoCameraId, UUID.self, .init())
         mediaPlayerCameraId = container.decode(.mediaPlayerCameraId, UUID.self, .init())
         externalCameraId = container.decode(.externalCameraId, String.self, "")
         externalCameraName = container.decode(.externalCameraName, String.self, "")

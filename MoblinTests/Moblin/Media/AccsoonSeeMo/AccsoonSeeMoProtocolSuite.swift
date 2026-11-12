@@ -143,23 +143,30 @@ struct AccsoonSeeMoProtocolSuite {
     }
 
     @Test
-    func periodicSendsConnectAfterOneSecond() {
+    func keepAliveSendsConnect() {
         let recorder = Recorder()
-        let now = ContinuousClock.now
-        let seeMoProtocol = makeConnected(recorder: recorder, now: now)
-        seeMoProtocol.periodic(now: now + .milliseconds(900))
-        seeMoProtocol.periodic(now: now + .milliseconds(1000))
-        seeMoProtocol.periodic(now: now + .milliseconds(1100))
-        #expect(recorder.sent == [connect])
+        let seeMoProtocol = makeConnected(recorder: recorder, now: .now)
+        seeMoProtocol.keepAlive()
+        seeMoProtocol.keepAlive()
+        #expect(recorder.sent == [connect, connect])
     }
 
     @Test
-    func periodicSendsNothingBeforeProfile() {
+    func keepAliveSendsNothingBeforeProfile() {
         let recorder = Recorder()
         let seeMoProtocol = AccsoonSeeMoProtocol()
         seeMoProtocol.delegate = recorder
-        seeMoProtocol.periodic(now: .now + .seconds(5))
+        seeMoProtocol.keepAlive()
         #expect(recorder.sent.isEmpty)
+    }
+
+    @Test
+    func keepAliveSendsNothingAfterDisconnect() {
+        let recorder = Recorder()
+        let seeMoProtocol = makeConnected(recorder: recorder, now: .now)
+        seeMoProtocol.disconnect()
+        seeMoProtocol.keepAlive()
+        #expect(recorder.sent == [disconnect])
     }
 
     @Test
@@ -265,6 +272,122 @@ struct AccsoonSeeMoProtocolSuite {
                                  now: .now)
         #expect(recorder.audioFrames.map(\.data) == [data])
         #expect(recorder.audioFrames.map(\.timestamp) == [77])
+    }
+
+    @Test
+    func videoMessageHeaderSplitAcrossFragments() {
+        let recorder = Recorder()
+        let seeMoProtocol = AccsoonSeeMoProtocol()
+        seeMoProtocol.delegate = recorder
+        let data = Data((0 ..< 50).map { UInt8($0) })
+        let message = makeVideoMessage(timestamp: 3, frameType: 1, sequence: 4, data: data)
+        let stream = makeFragment(messageId: 9,
+                                  numberOfFragments: 3,
+                                  fragment: 0,
+                                  subChannel: 0,
+                                  payload: message.subdata(in: 0 ..< 10))
+            + makeFragment(messageId: 9,
+                           numberOfFragments: 3,
+                           fragment: 1,
+                           subChannel: 0,
+                           payload: message.subdata(in: 10 ..< 30))
+            + makeFragment(messageId: 9,
+                           numberOfFragments: 3,
+                           fragment: 2,
+                           subChannel: 0,
+                           payload: message.subdata(in: 30 ..< message.count))
+        seeMoProtocol.handleData(data: stream, now: .now)
+        #expect(recorder.videoFrames.map(\.data) == [data])
+        #expect(recorder.videoFrames.map(\.timestamp) == [3])
+        #expect(recorder.videoFrames.map(\.sequence) == [4])
+    }
+
+    @Test
+    func videoMessageLongerThanItsLengthIsTruncated() {
+        let recorder = Recorder()
+        let seeMoProtocol = AccsoonSeeMoProtocol()
+        seeMoProtocol.delegate = recorder
+        let message = makeVideoMessage(timestamp: 1, frameType: 1, sequence: 2, data: Data([1, 2, 3]))
+        seeMoProtocol.handleData(data: makeFragment(messageId: 1,
+                                                    numberOfFragments: 1,
+                                                    fragment: 0,
+                                                    subChannel: 0,
+                                                    payload: message + Data([4, 5])),
+                                 now: .now)
+        #expect(recorder.videoFrames.map(\.data) == [Data([1, 2, 3])])
+    }
+
+    @Test
+    func videoMessageShorterThanItsHeaderIsDropped() {
+        let recorder = Recorder()
+        let seeMoProtocol = AccsoonSeeMoProtocol()
+        seeMoProtocol.delegate = recorder
+        seeMoProtocol.handleData(data: makeFragment(messageId: 1,
+                                                    numberOfFragments: 1,
+                                                    fragment: 0,
+                                                    subChannel: 0,
+                                                    payload: Data(count: 10)),
+                                 now: .now)
+        #expect(recorder.videoFrames.isEmpty)
+    }
+
+    @Test
+    func messagesSplitByteByByte() {
+        let recorder = Recorder()
+        let seeMoProtocol = AccsoonSeeMoProtocol()
+        seeMoProtocol.delegate = recorder
+        let video = Data((0 ..< 300).map { UInt8(truncatingIfNeeded: $0) })
+        let audio = Data([0xFF, 0xF1, 0x4C, 0x80, 0x01, 0x3F, 0xFC, 0x21, 0x1C])
+        let videoMessage = makeVideoMessage(timestamp: 5, frameType: 1, sequence: 6, data: video)
+        let stream = makeFragment(messageId: 1,
+                                  numberOfFragments: 2,
+                                  fragment: 0,
+                                  subChannel: 0,
+                                  payload: videoMessage.subdata(in: 0 ..< 200))
+            + makeFragment(messageId: 70,
+                           numberOfFragments: 1,
+                           fragment: 0,
+                           subChannel: 1,
+                           payload: makeAudioMessage(timestamp: 7, data: audio))
+            + makeFragment(messageId: 1,
+                           numberOfFragments: 2,
+                           fragment: 1,
+                           subChannel: 0,
+                           payload: videoMessage.subdata(in: 200 ..< videoMessage.count))
+        for byte in stream {
+            seeMoProtocol.handleData(data: Data([byte]), now: .now)
+        }
+        #expect(recorder.videoFrames.map(\.data) == [video])
+        #expect(recorder.audioFrames.map(\.data) == [audio])
+    }
+
+    @Test
+    func dataWithNonZeroStartIndex() {
+        let recorder = Recorder()
+        let seeMoProtocol = AccsoonSeeMoProtocol()
+        seeMoProtocol.delegate = recorder
+        let first = makeFragment(messageId: 1,
+                                 numberOfFragments: 1,
+                                 fragment: 0,
+                                 subChannel: 0,
+                                 payload: makeVideoMessage(timestamp: 1,
+                                                           frameType: 1,
+                                                           sequence: 2,
+                                                           data: Data([1, 2, 3])))
+        let second = makeFragment(messageId: 2,
+                                  numberOfFragments: 1,
+                                  fragment: 0,
+                                  subChannel: 0,
+                                  payload: makeVideoMessage(timestamp: 2,
+                                                            frameType: 1,
+                                                            sequence: 3,
+                                                            data: Data([4, 5, 6, 7])))
+        let stream = Data([0, 0, 0]) + first + second
+        let splitOffset = 3 + first.count + 20
+        seeMoProtocol.handleData(data: stream[3 ..< splitOffset], now: .now)
+        seeMoProtocol.handleData(data: stream[splitOffset...], now: .now)
+        #expect(recorder.videoFrames.map(\.data) == [Data([1, 2, 3]), Data([4, 5, 6, 7])])
+        #expect(recorder.videoFrames.map(\.sequence) == [2, 3])
     }
 
     @Test
