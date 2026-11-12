@@ -47,6 +47,7 @@ struct IngestsSettingsView: View {
                 RtspClientSettingsView(model: model, rtspClient: database.rtspClient)
                 WhipServerSettingsView(whipServer: database.whipServer)
                 WhepClientSettingsView(model: model, whepClient: database.whepClient)
+                AccsoonSeeMoSettingsView(model: model, accsoonSeeMo: database.accsoonSeeMo)
                 if #available(iOS 26, *), false {
                     #if !targetEnvironment(macCatalyst)
                     NavigationLink {

@@ -727,6 +727,8 @@ extension Model {
             isNetwork = true
         } else if cameraId == screenCaptureCameraId, !isMac() {
             isNetwork = true
+        } else if cameraId == accsoonSeeMoCameraId {
+            isNetwork = true
         }
         if isNetwork {
             markMicAsConnected(id: "\(cameraId) 0")
@@ -753,6 +755,8 @@ extension Model {
         } else if getWhepStream(id: cameraId) != nil {
             isNetwork = true
         } else if cameraId == screenCaptureCameraId, !isMac() {
+            isNetwork = true
+        } else if cameraId == accsoonSeeMoCameraId {
             isNetwork = true
         }
         if isNetwork {

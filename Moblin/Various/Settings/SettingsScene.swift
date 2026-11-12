@@ -2976,6 +2976,7 @@ enum SettingsSceneCameraPosition: String, Codable, CaseIterable {
     case whep = "WHEP"
     case mediaPlayer = "Media player"
     case screenCapture = "Screen capture"
+    case accsoonSeeMo = "Accsoon SeeMo"
     case backTripleLowEnergy = "Back triple"
     case backDualLowEnergy = "Back dual"
     case backWideDualLowEnergy = "Back wide dual"
@@ -3076,7 +3077,8 @@ struct SettingsVideoSource {
         case .external:
             try container.encode(.externalCameraId, externalCameraId)
             try container.encode(.externalCameraName, externalCameraName)
-        case .screenCapture, .backTripleLowEnergy, .backDualLowEnergy, .backWideDualLowEnergy, .none:
+        case .screenCapture, .accsoonSeeMo, .backTripleLowEnergy, .backDualLowEnergy,
+             .backWideDualLowEnergy, .none:
             break
         }
     }
@@ -3107,6 +3109,8 @@ struct SettingsVideoSource {
             .mediaPlayer(id: mediaPlayerCameraId)
         case .screenCapture:
             .screenCapture
+        case .accsoonSeeMo:
+            .accsoonSeeMo
         case .backTripleLowEnergy:
             .backTripleLowEnergy
         case .backDualLowEnergy:
@@ -3156,6 +3160,8 @@ struct SettingsVideoSource {
             externalCameraName = name
         case .screenCapture:
             cameraPosition = .screenCapture
+        case .accsoonSeeMo:
+            cameraPosition = .accsoonSeeMo
         case .backTripleLowEnergy:
             cameraPosition = .backTripleLowEnergy
         case .backDualLowEnergy:
@@ -3215,6 +3221,8 @@ struct SettingsVideoSource {
             cameraId == whipCameraId
         case .whep:
             cameraId == whepCameraId
+        case .accsoonSeeMo:
+            cameraId == accsoonSeeMoCameraId
         default:
             false
         }

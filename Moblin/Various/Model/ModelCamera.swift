@@ -42,6 +42,7 @@ class VideoSources: ObservableObject {
     @Published var whip: [Camera] = []
     @Published var whep: [Camera] = []
     @Published var mediaPlayer: [Camera] = []
+    @Published var accsoonSeeMo: [Camera] = []
 
     func all() -> [Camera] {
         var cameras: [Camera] = []
@@ -65,6 +66,7 @@ class VideoSources: ObservableObject {
         cameras += whip
         cameras += whep
         cameras += mediaPlayer
+        cameras += accsoonSeeMo
         cameras.append(Camera(id: screenCaptureCameraId.uuidString, name: screenCaptureCameraName))
         cameras.append(Camera(id: noneCameraId.uuidString, name: noneCameraName))
         return cameras
@@ -109,8 +111,10 @@ class CameraState: ObservableObject {
 
 let noneCameraName = String(localized: "None")
 let screenCaptureCameraName = String(localized: "Screen capture")
+let accsoonSeeMoCameraName = "Accsoon SeeMo"
 let noneCameraId = UUID(uuidString: "00000000-feed-b1ac-cafe-000000000000")!
 let screenCaptureCameraId = UUID(uuidString: "00000000-cafe-babe-beef-000000000000")!
+let accsoonSeeMoCameraId = UUID(uuidString: "00000000-cafe-f00d-beef-000000000000")!
 private let backTripleLowEnergyCameraBaseName = String(localized: "Triple (low power)")
 private let backDualLowEnergyCameraBaseName = String(localized: "Dual (low power)")
 private let backWideDualLowEnergyCameraBaseName = String(localized: "Wide dual (low power)")
@@ -578,6 +582,7 @@ extension Model {
         updateWhipVideoSources()
         updateWhepVideoSources()
         updateMediaPlayerVideoSources()
+        updateAccsoonSeeMoVideoSources()
     }
 
     func updateDeviceVideoSources() {
@@ -684,6 +689,8 @@ extension Model {
             .front(id: cameraId)
         } else if isScreenCaptureCamera(cameraId: cameraId) {
             .screenCapture
+        } else if isAccsoonSeeMoCamera(cameraId: cameraId) {
+            .accsoonSeeMo
         } else if isBackTripleLowEnergyAutoCamera(cameraId: cameraId) {
             .backTripleLowEnergy
         } else if isBackDualLowEnergyAutoCamera(cameraId: cameraId) {
@@ -716,6 +723,8 @@ extension Model {
             .mediaPlayer(id: id)
         } else if isScreenCaptureCamera(cameraId: cameraId.uuidString) {
             .screenCapture
+        } else if isAccsoonSeeMoCamera(cameraId: cameraId.uuidString) {
+            .accsoonSeeMo
         } else if isNoneCamera(cameraId: cameraId.uuidString) {
             SettingsCameraId.none
         } else if let deviceUniqueId = getBuiltinDeviceUniqueId(cameraId: cameraId) {
@@ -754,6 +763,8 @@ extension Model {
             return id
         case .screenCapture:
             return screenCaptureCameraId.uuidString
+        case .accsoonSeeMo:
+            return accsoonSeeMoCameraId.uuidString
         case .backTripleLowEnergy:
             return backTripleLowEnergyCamera.id
         case .backDualLowEnergy:
@@ -822,6 +833,8 @@ extension Model {
             }
         case .screenCapture:
             return screenCaptureCameraName
+        case .accsoonSeeMo:
+            return accsoonSeeMoCameraName
         case .backTripleLowEnergy:
             return backTripleLowEnergyCamera.name
         case .backDualLowEnergy:
@@ -926,6 +939,8 @@ extension Model {
             id
         case .screenCapture:
             screenCaptureCameraId
+        case .accsoonSeeMo:
+            accsoonSeeMoCameraId
         case let .back(id: id):
             getBuiltinCameraId(deviceUniqueId: id)
         case let .front(id: id):

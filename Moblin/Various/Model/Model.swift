@@ -206,6 +206,7 @@ class Ingests: ObservableObject {
     var rtsp: [RtspClient] = []
     var whip: WhipServer?
     var whep: [WhepClient] = []
+    var accsoonSeeMo: AccsoonSeeMo?
     @Published var speedAndTotal = noValue
 }
 
@@ -1350,6 +1351,7 @@ final class Model: NSObject, ObservableObject {
         reloadRtspClient()
         reloadWhipServer()
         reloadWhepClient()
+        reloadAccsoonSeeMo()
     }
 
     @objc func handleApplicationDidChangeActive(notification: NSNotification) {
@@ -1726,6 +1728,7 @@ final class Model: NSObject, ObservableObject {
         stopRtspClient()
         stopWhepClient()
         stopWhipServer()
+        stopAccsoonSeeMo()
         teardownAudioSession()
         chatTextToSpeech.reset(running: false)
         locationManager.stop()
@@ -2658,6 +2661,7 @@ final class Model: NSObject, ObservableObject {
         updateRtspIngestsSpeed(&anyServerEnabled, &speed, &total, &numberOfClients)
         updateWhipIngestsSpeed(&anyServerEnabled, &speed, &total, &numberOfClients)
         updateWhepIngestsSpeed(&anyServerEnabled, &speed, &total, &numberOfClients)
+        updateAccsoonSeeMoIngestsSpeed(&anyServerEnabled, &speed, &total, &numberOfClients)
         let message: String
         if anyServerEnabled {
             if numberOfClients > 0 {
@@ -2788,6 +2792,23 @@ final class Model: NSObject, ObservableObject {
             numberOfClients += 1
             anyServerEnabled = true
         }
+    }
+
+    private func updateAccsoonSeeMoIngestsSpeed(_ anyServerEnabled: inout Bool,
+                                                _ speed: inout UInt64,
+                                                _ total: inout UInt64,
+                                                _ numberOfClients: inout Int)
+    {
+        guard let accsoonSeeMo = ingests.accsoonSeeMo else {
+            return
+        }
+        let stats = accsoonSeeMo.updateStats()
+        total += stats.total
+        speed += stats.speed
+        if activeBufferedVideoIds.contains(accsoonSeeMoCameraId) {
+            numberOfClients += 1
+        }
+        anyServerEnabled = true
     }
 
     func checkPhotoLibraryAuthorization() {
@@ -3300,6 +3321,7 @@ final class Model: NSObject, ObservableObject {
             || whipServerEnabled()
             || !ingests.whep.isEmpty
             || !ingests.srt.isEmpty
+            || ingests.accsoonSeeMo != nil
     }
 
     func isShowingStatusMoblink() -> Bool {

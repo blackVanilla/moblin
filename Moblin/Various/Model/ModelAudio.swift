@@ -183,6 +183,7 @@ extension Model {
         updateWhipMics()
         updateWhepMics()
         updateScreenCaptureMics()
+        updateAccsoonSeeMoMics()
         syncMics(found: audioSession, isKind: { $0.isAudioSession() }, removeMissing: false)
     }
 
@@ -208,6 +209,10 @@ extension Model {
 
     func updateWhepMics() {
         syncMics(found: listWhepMics(), isKind: { $0.isWhep() }, removeMissing: true)
+    }
+
+    func updateAccsoonSeeMoMics() {
+        syncMics(found: listAccsoonSeeMoMics(), isKind: { $0.isAccsoonSeeMo() }, removeMissing: true)
     }
 
     func updateMediaPlayerMics() {
@@ -534,6 +539,15 @@ extension Model {
         }
     }
 
+    private func listAccsoonSeeMoMics() -> [SettingsMicsMic] {
+        guard database.accsoonSeeMo.enabled else {
+            return []
+        }
+        return [SettingsMicsMic(name: accsoonSeeMoCameraName,
+                                inputUid: accsoonSeeMoCameraId.uuidString,
+                                connected: activeBufferedVideoIds.contains(accsoonSeeMoCameraId))]
+    }
+
     private func listMediaPlayerMics() -> [SettingsMicsMic] {
         database.mediaPlayers.players.map {
             SettingsMicsMic(name: $0.camera(), inputUid: $0.id.uuidString, connected: true)
@@ -603,6 +617,8 @@ extension Model {
             attachBufferedAudio(cameraId: getMediaPlayerMicCameraId(mic: mic), micId: mic.id)
         } else if mic.isScreenCapture() {
             attachBufferedAudio(cameraId: screenCaptureCameraId, micId: mic.id)
+        } else if mic.isAccsoonSeeMo() {
+            attachBufferedAudio(cameraId: accsoonSeeMoCameraId, micId: mic.id)
         } else {
             selectMicDefault(mic: mic)
         }
@@ -719,6 +735,8 @@ extension Model {
             media.setTalkback(cameraId: getMediaPlayerMicCameraId(mic: mic))
         } else if mic.isScreenCapture() {
             media.setTalkback(cameraId: screenCaptureCameraId)
+        } else if mic.isAccsoonSeeMo() {
+            media.setTalkback(cameraId: accsoonSeeMoCameraId)
         } else {
             media.setTalkback(cameraId: nil)
         }

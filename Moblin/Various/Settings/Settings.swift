@@ -23,6 +23,7 @@ enum SettingsCameraId {
     case mediaPlayer(id: UUID)
     case external(id: CameraId, name: String)
     case screenCapture
+    case accsoonSeeMo
     case none
     case backTripleLowEnergy
     case backDualLowEnergy
@@ -1348,6 +1349,7 @@ class Database: Codable, ObservableObject {
     var srtClient: SettingsSrtClient = .init()
     var whipServer: SettingsWhipServer = .init()
     var whepClient: SettingsWhepClient = .init()
+    var accsoonSeeMo: SettingsAccsoonSeeMo = .init()
     var navigation: SettingsNavigation = .init()
     var wiFiAware: SettingsWiFiAware = .init()
     var face: SettingsFace = .init()
@@ -1476,6 +1478,7 @@ class Database: Codable, ObservableObject {
         case srtClient
         case whipServer
         case whepClient
+        case accsoonSeeMo
         case navigation
         case wiFiAware
         case face
@@ -1572,6 +1575,7 @@ class Database: Codable, ObservableObject {
         try container.encode(.srtClient, srtClient)
         try container.encode(.whipServer, whipServer)
         try container.encode(.whepClient, whepClient)
+        try container.encode(.accsoonSeeMo, accsoonSeeMo)
         try container.encode(.navigation, navigation)
         try container.encode(.wiFiAware, wiFiAware)
         try container.encode(.face, face)
@@ -1718,6 +1722,7 @@ class Database: Codable, ObservableObject {
         srtClient = container.decode(.srtClient, SettingsSrtClient.self, .init())
         whipServer = container.decode(.whipServer, SettingsWhipServer.self, .init())
         whepClient = container.decode(.whepClient, SettingsWhepClient.self, .init())
+        accsoonSeeMo = container.decode(.accsoonSeeMo, SettingsAccsoonSeeMo.self, .init())
         navigation = container.decode(.navigation, SettingsNavigation.self, .init())
         wiFiAware = container.decode(.wiFiAware, SettingsWiFiAware.self, .init())
         face = container.decode(.face, SettingsFace.self, .init())

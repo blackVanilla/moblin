@@ -68,6 +68,9 @@ class SettingsMicsMic: Codable, Identifiable, Equatable, ObservableObject, @unch
         if isScreenCapture() {
             return false
         }
+        if isAccsoonSeeMo() {
+            return false
+        }
         return true
     }
 
@@ -109,6 +112,10 @@ class SettingsMicsMic: Codable, Identifiable, Equatable, ObservableObject, @unch
 
     func isScreenCapture() -> Bool {
         inputUid == screenCaptureCameraId.uuidString
+    }
+
+    func isAccsoonSeeMo() -> Bool {
+        inputUid == accsoonSeeMoCameraId.uuidString
     }
 
     enum CodingKeys: CodingKey {
