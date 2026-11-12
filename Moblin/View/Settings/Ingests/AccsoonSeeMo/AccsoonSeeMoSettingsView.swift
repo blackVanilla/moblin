@@ -29,20 +29,13 @@ struct AccsoonSeeMoSettingsView: View {
                         keyboardType: .numbersAndPunctuation,
                         valueFormat: { "\($0) ms" }
                     )
-                    .disabled(accsoonSeeMo.enabled)
                 } footer: {
                     Text("The higher, the lower risk of stuttering.")
                 }
             }
             .navigationTitle(String("Accsoon SeeMo"))
         } label: {
-            Toggle(isOn: $accsoonSeeMo.enabled) {
-                Text(String("Accsoon SeeMo"))
-            }
-            .onChange(of: accsoonSeeMo.enabled) { _ in
-                model.reloadAccsoonSeeMo()
-                model.updateAccsoonSeeMoVideoSourcesAndMics()
-            }
+            Text(String("Accsoon SeeMo"))
         }
     }
 }

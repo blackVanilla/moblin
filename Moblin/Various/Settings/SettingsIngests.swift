@@ -568,11 +568,9 @@ class SettingsWhepClient: Codable, ObservableObject {
 }
 
 class SettingsAccsoonSeeMo: Codable, ObservableObject {
-    @Published var enabled: Bool = false
     @Published var latency: Int32 = 100
 
     enum CodingKeys: CodingKey {
-        case enabled
         case latency
     }
 
@@ -582,7 +580,6 @@ class SettingsAccsoonSeeMo: Codable, ObservableObject {
 
     func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(.enabled, enabled)
         try container.encode(.latency, latency)
     }
 
@@ -590,7 +587,6 @@ class SettingsAccsoonSeeMo: Codable, ObservableObject {
 
     required init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        enabled = container.decode(.enabled, Bool.self, false)
         latency = container.decode(.latency, Int32.self, 100)
     }
 }

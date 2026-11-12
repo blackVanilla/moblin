@@ -207,6 +207,7 @@ class Ingests: ObservableObject {
     var whip: WhipServer?
     var whep: [WhepClient] = []
     var accsoonSeeMo: AccsoonSeeMo?
+    var accsoonSeeMoAttached = false
     @Published var speedAndTotal = noValue
 }
 
@@ -2799,7 +2800,7 @@ final class Model: NSObject, ObservableObject {
                                                 _ total: inout UInt64,
                                                 _ numberOfClients: inout Int)
     {
-        guard let accsoonSeeMo = ingests.accsoonSeeMo else {
+        guard let accsoonSeeMo = ingests.accsoonSeeMo, ingests.accsoonSeeMoAttached else {
             return
         }
         let stats = accsoonSeeMo.updateStats()
@@ -3321,7 +3322,7 @@ final class Model: NSObject, ObservableObject {
             || whipServerEnabled()
             || !ingests.whep.isEmpty
             || !ingests.srt.isEmpty
-            || ingests.accsoonSeeMo != nil
+            || ingests.accsoonSeeMoAttached
     }
 
     func isShowingStatusMoblink() -> Bool {

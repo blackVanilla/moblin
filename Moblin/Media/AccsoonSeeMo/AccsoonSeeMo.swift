@@ -6,6 +6,8 @@ let accsoonSeeMoQueue = DispatchQueue(label: "com.eerimoq.moblin.accsoon-seemo")
 private let accessoryProtocol = "com.accsoon.rtmsu"
 
 protocol AccsoonSeeMoDelegate: AnyObject {
+    func accsoonSeeMoAttached()
+    func accsoonSeeMoDetached()
     func accsoonSeeMoConnected()
     func accsoonSeeMoDisconnected()
     func accsoonSeeMoOnVideoBuffer(_ sampleBuffer: CMSampleBuffer)
@@ -150,7 +152,8 @@ class AccsoonSeeMo: @unchecked Sendable {
     private weak var delegate: (any AccsoonSeeMoDelegate)?
     private var started = false
     private var observers: [any NSObjectProtocol] = []
-    private var pollTimer: Timer?
+    private var attached = false
+    private let retryTimer = SimpleTimer(queue: accsoonSeeMoQueue)
     private var connection: AccessoryConnection?
     private var seeMoProtocol = AccsoonSeeMoProtocol()
     private let periodicTimer = SimpleTimer(queue: accsoonSeeMoQueue)
@@ -189,9 +192,6 @@ class AccsoonSeeMo: @unchecked Sendable {
                 self?.updateAccessory()
             })
         }
-        pollTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            self?.updateAccessoryIfNotConnected()
-        }
         accsoonSeeMoQueue.async {
             self.started = true
         }
@@ -204,11 +204,10 @@ class AccsoonSeeMo: @unchecked Sendable {
             NotificationCenter.default.removeObserver(observer)
         }
         observers.removeAll()
-        pollTimer?.invalidate()
-        pollTimer = nil
         EAAccessoryManager.shared().unregisterForLocalNotifications()
         accsoonSeeMoQueue.async {
             self.started = false
+            self.retryTimer.stop()
             self.closeConnection()
         }
     }
@@ -216,17 +215,6 @@ class AccsoonSeeMo: @unchecked Sendable {
     func updateStats() -> BitrateStatsInstant {
         accsoonSeeMoQueue.sync {
             bitrateStats.update()
-        }
-    }
-
-    private func updateAccessoryIfNotConnected() {
-        accsoonSeeMoQueue.async {
-            guard self.connection == nil else {
-                return
-            }
-            DispatchQueue.main.async {
-                self.updateAccessory()
-            }
         }
     }
 
@@ -243,11 +231,16 @@ class AccsoonSeeMo: @unchecked Sendable {
         guard started else {
             return
         }
+        setAttached(value: accessory != nil)
         guard let accessory else {
             closeConnection()
             return
         }
-        guard connection == nil, let connection = AccessoryConnection(accessory: accessory) else {
+        guard connection == nil else {
+            return
+        }
+        guard let connection = AccessoryConnection(accessory: accessory) else {
+            updateAccessorySoon()
             return
         }
         logger.info("accsoon-seemo: Connecting to \(accessory.name) \(accessory.firmwareRevision)")
@@ -258,6 +251,26 @@ class AccsoonSeeMo: @unchecked Sendable {
         seeMoProtocol.delegate = self
         periodicTimer.startPeriodic(interval: 0.1) { [weak self] in
             self?.handlePeriodicTimer()
+        }
+    }
+
+    private func updateAccessorySoon() {
+        retryTimer.startSingleShot(timeout: 1) { [weak self] in
+            DispatchQueue.main.async {
+                self?.updateAccessory()
+            }
+        }
+    }
+
+    private func setAttached(value: Bool) {
+        guard value != attached else {
+            return
+        }
+        attached = value
+        if attached {
+            delegate?.accsoonSeeMoAttached()
+        } else {
+            delegate?.accsoonSeeMoDetached()
         }
     }
 
@@ -460,6 +473,7 @@ extension AccsoonSeeMo: AccessoryConnectionDelegate {
             self.periodicTimer.stop()
             self.connection = nil
             self.setStreaming(value: false)
+            self.updateAccessorySoon()
         }
     }
 }

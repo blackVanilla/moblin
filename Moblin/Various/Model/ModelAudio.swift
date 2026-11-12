@@ -540,7 +540,7 @@ extension Model {
     }
 
     private func listAccsoonSeeMoMics() -> [SettingsMicsMic] {
-        guard database.accsoonSeeMo.enabled else {
+        guard ingests.accsoonSeeMoAttached else {
             return []
         }
         return [SettingsMicsMic(name: accsoonSeeMoCameraName,

@@ -7,7 +7,7 @@ extension Model {
     }
 
     func updateAccsoonSeeMoVideoSources() {
-        if database.accsoonSeeMo.enabled {
+        if ingests.accsoonSeeMoAttached {
             videoSources.accsoonSeeMo = [
                 Camera(id: accsoonSeeMoCameraId.uuidString, name: accsoonSeeMoCameraName),
             ]
@@ -23,9 +23,6 @@ extension Model {
 
     func reloadAccsoonSeeMo() {
         stopAccsoonSeeMo()
-        guard database.accsoonSeeMo.enabled else {
-            return
-        }
         let accsoonSeeMo = AccsoonSeeMo(latency: database.accsoonSeeMo.latencySeconds(),
                                         softwareDecoding: database.ingestsSoftwareVideoDecoding,
                                         colorRange: stream.colorRange,
@@ -39,10 +36,34 @@ extension Model {
         ingests.accsoonSeeMo = nil
         media.removeBufferedVideo(cameraId: accsoonSeeMoCameraId)
         media.removeBufferedAudio(cameraId: accsoonSeeMoCameraId)
+        setAccsoonSeeMoAttached(value: false)
+    }
+
+    private func setAccsoonSeeMoAttached(value: Bool) {
+        guard value != ingests.accsoonSeeMoAttached else {
+            return
+        }
+        ingests.accsoonSeeMoAttached = value
+        updateAccsoonSeeMoVideoSourcesAndMics()
     }
 }
 
 extension Model: AccsoonSeeMoDelegate {
+    nonisolated func accsoonSeeMoAttached() {
+        DispatchQueue.main.async {
+            guard self.ingests.accsoonSeeMo != nil else {
+                return
+            }
+            self.setAccsoonSeeMoAttached(value: true)
+        }
+    }
+
+    nonisolated func accsoonSeeMoDetached() {
+        DispatchQueue.main.async {
+            self.setAccsoonSeeMoAttached(value: false)
+        }
+    }
+
     nonisolated func accsoonSeeMoConnected() {
         DispatchQueue.main.async {
             guard self.ingests.accsoonSeeMo != nil else {
