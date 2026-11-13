@@ -108,10 +108,12 @@ class AccsoonSeeMo: @unchecked Sendable {
         for (serialNumber, accessory) in accessories
             where attachedAccessories[serialNumber]?.connectionID != accessory.connectionID
         {
+            logger.info("accsoon-seemo: Detached \(serialNumber)")
             accessories.removeValue(forKey: serialNumber)
             stopDevice(serialNumber: serialNumber)
         }
         for serialNumber in attachedAccessories.keys.sorted() where accessories[serialNumber] == nil {
+            logger.info("accsoon-seemo: Attached \(serialNumber)")
             accessories[serialNumber] = attachedAccessories[serialNumber]
             delegate?.accsoonSeeMoAttached(serialNumber: serialNumber)
         }

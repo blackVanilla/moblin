@@ -131,8 +131,13 @@ class AccsoonSeeMoDevice: @unchecked Sendable {
         clock = AccsoonSeeMoClock(latency: latency)
     }
 
-    private func makePresentationTimeStamp(timestamp: UInt64) -> CMTime? {
-        clock.presentationTimeStamp(timestamp: timestamp, now: currentPresentationTimeStamp().seconds)
+    private func makeVideoPresentationTimeStamp(timestamp: UInt64) -> CMTime {
+        let now = currentPresentationTimeStamp().seconds
+        return CMTime(seconds: clock.videoPresentationTimeStamp(timestamp: timestamp, now: now))
+    }
+
+    private func makeAudioPresentationTimeStamp(timestamp: UInt64) -> CMTime? {
+        clock.audioPresentationTimeStamp(timestamp: timestamp, now: currentPresentationTimeStamp().seconds)
             .map { CMTime(seconds: $0) }
     }
 }
@@ -174,8 +179,8 @@ extension AccsoonSeeMoDevice: AccsoonSeeMoProtocolDelegate {
             videoDecoder?.handleConfiguration(frame: frame)
             return
         }
+        let presentationTimeStamp = makeVideoPresentationTimeStamp(timestamp: frame.timestamp)
         guard let videoDecoder,
-              let presentationTimeStamp = makePresentationTimeStamp(timestamp: frame.timestamp),
               videoDecoder.handleFrame(frame: frame, presentationTimeStamp: presentationTimeStamp)
         else {
             return
@@ -185,7 +190,7 @@ extension AccsoonSeeMoDevice: AccsoonSeeMoProtocolDelegate {
 
     func accsoonSeeMoProtocolAudio(frame: AccsoonSeeMoAudioFrame) {
         guard streaming,
-              let presentationTimeStamp = makePresentationTimeStamp(timestamp: frame.timestamp),
+              let presentationTimeStamp = makeAudioPresentationTimeStamp(timestamp: frame.timestamp),
               let sampleBuffer = audioDecoder.decode(frame: frame,
                                                      presentationTimeStamp: presentationTimeStamp)
         else {

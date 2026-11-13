@@ -1,29 +1,36 @@
 import Foundation
 
-private let maximumTimestampStepBack: UInt64 = 1_000_000
+private let maximumVideoLateness = 0.3
+private let maximumAudioDeviation = 1.0
 
 struct AccsoonSeeMoClock {
     private let latency: Double
-    private var firstTimestamp: UInt64?
-    private var basePresentationTimeStamp: Double = 0
+    private var offset: Double?
 
     init(latency: Double) {
         self.latency = latency
     }
 
-    mutating func presentationTimeStamp(timestamp: UInt64, now: Double) -> Double? {
-        if let firstTimestamp, timestamp < firstTimestamp,
-           firstTimestamp - timestamp > maximumTimestampStepBack
-        {
-            self.firstTimestamp = nil
+    mutating func videoPresentationTimeStamp(timestamp: UInt64, now: Double) -> Double {
+        let timestamp = makeSeconds(timestamp: timestamp)
+        let frameOffset = now - timestamp
+        var offset = min(offset ?? frameOffset, frameOffset)
+        if frameOffset > offset + maximumVideoLateness {
+            offset = frameOffset
         }
-        if firstTimestamp == nil {
-            firstTimestamp = timestamp
-            basePresentationTimeStamp = now + latency
-        }
-        guard let firstTimestamp, timestamp >= firstTimestamp else {
+        self.offset = offset
+        return timestamp + offset + latency
+    }
+
+    func audioPresentationTimeStamp(timestamp: UInt64, now: Double) -> Double? {
+        let timestamp = makeSeconds(timestamp: timestamp)
+        guard let offset, abs(now - timestamp - offset) < maximumAudioDeviation else {
             return nil
         }
-        return basePresentationTimeStamp + Double(timestamp - firstTimestamp) / 1_000_000
+        return timestamp + offset + latency
+    }
+
+    private func makeSeconds(timestamp: UInt64) -> Double {
+        Double(timestamp) / 1_000_000
     }
 }
