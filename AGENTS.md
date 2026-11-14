@@ -184,7 +184,7 @@ The Watch app talks to the phone over `WatchConnectivity` using the string-keyed
 - `Moblin/RemoteControl/Web/` is build output — edit `WebRemoteControlFrontend/` instead (see its
   `AGENTS.md`).
 - Code shared between the app, watch, and extensions goes in `Common/`.
-- The `moblin://?<url-encoded JSON>` settings import format is defined by `MoblinSettingsUrl.swift`; its
+- The `murrblin://?<url-encoded JSON>` settings import format is defined by `MoblinSettingsUrl.swift`; its
   members are the JSON keys, and the README documents it for users.
 
 ## Reporting

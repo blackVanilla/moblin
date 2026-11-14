@@ -268,7 +268,7 @@ Privacy policy: https://eerimoq.github.io/moblin/privacy-policy/en.html
   - Configurable brightness.
 - Mute audio.
 - Talkback.
-- Deep link settings (moblin://).
+- Deep link settings (murrblin://).
   - Including a deep link creator for service providers.
 - Landscape.
   - Both 0 and 180 degrees orientation. Video always with gravity down
@@ -359,7 +359,7 @@ Privacy policy: https://eerimoq.github.io/moblin/privacy-policy/en.html
   - Padel and generic.
 - Watch face complication.
 
-# Import settings using moblin:// (custom URL)
+# Import settings using murrblin:// (custom URL)
 
 ## Examples
 
@@ -368,7 +368,7 @@ Privacy policy: https://eerimoq.github.io/moblin/privacy-policy/en.html
 An example creating a new stream is
 
 ```
-moblin://?{"streams":[{"name":"BELABOX%20UK","url":"srtla://uk.srt.belabox.net:5000?streamid=9812098rh9hf8942hid","video":{"codec":"H.265/HEVC"},"obs":{"webSocketUrl":"ws://123.22.32.112:5465","webSocketPassword":"foobar"}}]}
+murrblin://?{"streams":[{"name":"BELABOX%20UK","url":"srtla://uk.srt.belabox.net:5000?streamid=9812098rh9hf8942hid","video":{"codec":"H.265/HEVC"},"obs":{"webSocketUrl":"ws://123.22.32.112:5465","webSocketPassword":"foobar"}}]}
 ```
 
 where the URL decoded pretty printed JSON blob is
@@ -396,7 +396,7 @@ where the URL decoded pretty printed JSON blob is
 An example with only two quick buttons enabled is
 
 ```
-moblin://?{"quickButtons":{"twoColumns":false,"showName":true,"enableScroll":true,"disableAllButtons":true,"buttons":[{"type":"Mute","enabled":true},{"type":"Draw","enabled":true}]}}
+murrblin://?{"quickButtons":{"twoColumns":false,"showName":true,"enableScroll":true,"disableAllButtons":true,"buttons":[{"type":"Mute","enabled":true},{"type":"Draw","enabled":true}]}}
 ```
 
 where the URL decoded pretty printed JSON blob is
@@ -424,7 +424,7 @@ where the URL decoded pretty printed JSON blob is
 
 ## Specification
 
-Format: `moblin://?<URL encoded JSON blob>`
+Format: `murrblin://?<URL encoded JSON blob>`
 
 The `MoblinSettingsUrl` class in
 [MoblinSettingsUrl.swift](https://github.com/eerimoq/moblin/blob/main/Moblin/Various/MoblinSettingsUrl.swift) defines

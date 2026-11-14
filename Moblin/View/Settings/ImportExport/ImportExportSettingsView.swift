@@ -23,7 +23,7 @@ struct ImportExportSettingsView: View {
                     """)
                     Text("")
                     Text("""
-                    moblin:// deep links can be used to import some settings, often \
+                    murrblin:// deep links can be used to import some settings, often \
                     using QR codes or a browser. See https://github.com/eerimoq/moblin \
                     for details.
                     """)

@@ -8,43 +8,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin Widget"
+            "value" : "Murrblin Widget"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Moblin Widget"
+            "value" : "Murrblin Widget"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Widget Moblin"
+            "value" : "Widget Murrblin"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin Widget"
+            "value" : "Murrblin Widget"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin 小工具"
+            "value" : "Murrblin 小工具"
           }
         },
         "zh-Hant-TW" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin 小工具"
+            "value" : "Murrblin 小工具"
           }
         },
         "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin小工具"
+            "value" : "Murrblin小工具"
           }
         }
       }
@@ -56,43 +56,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin Widget"
+            "value" : "Murrblin Widget"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "MoblinWidget"
+            "value" : "MurrblinWidget"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MoblinWidget"
+            "value" : "MurrblinWidget"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MoblinWidget"
+            "value" : "MurrblinWidget"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin 小工具"
+            "value" : "Murrblin 小工具"
           }
         },
         "zh-Hant-TW" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin 小工具"
+            "value" : "Murrblin 小工具"
           }
         },
         "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin小工具"
+            "value" : "Murrblin小工具"
           }
         }
       }

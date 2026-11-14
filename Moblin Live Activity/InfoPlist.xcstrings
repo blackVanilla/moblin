@@ -8,19 +8,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin Live Aktivität"
+            "value" : "Murrblin Live Aktivität"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Moblin Live Activity"
+            "value" : "Murrblin Live Activity"
           }
         },
         "zh-Hant-TW" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin 即時動態"
+            "value" : "Murrblin 即時動態"
           }
         }
       }
@@ -32,19 +32,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MoblinLiveAktivität"
+            "value" : "MurrblinLiveAktivität"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "MoblinLiveActivity"
+            "value" : "MurrblinLiveActivity"
           }
         },
         "zh-Hant-TW" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin即時動態"
+            "value" : "Murrblin即時動態"
           }
         }
       }

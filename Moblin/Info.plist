@@ -26,7 +26,7 @@
 			<string>com.eerimoq.Mobs</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>moblin</string>
+				<string>murrblin</string>
 			</array>
 		</dict>
 	</array>

@@ -8,37 +8,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin"
+            "value" : "Murrblin"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Moblin"
+            "value" : "Murrblin"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin"
+            "value" : "Murrblin"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin"
+            "value" : "Murrblin"
           }
         },
         "zh-Hant-TW" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin"
+            "value" : "Murrblin"
           }
         },
         "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin"
+            "value" : "Murrblin"
           }
         }
       }
@@ -50,43 +50,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin Bildschirmaufnahme"
+            "value" : "Murrblin Bildschirmaufnahme"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Moblin Screen Recording"
+            "value" : "Murrblin Screen Recording"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Registrazione schermo Moblin"
+            "value" : "Registrazione schermo Murrblin"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin scherm opname"
+            "value" : "Murrblin scherm opname"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin 螢幕錄製"
+            "value" : "Murrblin 螢幕錄製"
           }
         },
         "zh-Hant-TW" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin 螢幕錄製"
+            "value" : "Murrblin 螢幕錄製"
           }
         },
         "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin螢幕擷取"
+            "value" : "Murrblin螢幕擷取"
           }
         }
       }

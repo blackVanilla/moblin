@@ -184,7 +184,7 @@ and [OBS Studio](https://obsproject.com) as well (and probably more).
   - ...
 - Torch.
 - Mute audio.
-- Deep link settings (moblin://).
+- Deep link settings (murrblin://).
   - Including a deep link creator for service providers.
 - Landscape.
   - Both 0 and 180 degrees orientation. Video always with gravity down

@@ -159243,154 +159243,6 @@
         }
       }
     },
-    "moblin:// deep links can be used to import some settings, often using QR codes or a browser. See https://github.com/eerimoq/moblin for details." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "moblin:// Deep Links können verwendet werden, um einige Einstellungen zu importieren, oft unter Verwendung von QR-Codes oder eines Browsers. Siehe https://github.com/eerimoq/moblin für Details."
-          }
-        },
-        "eo" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "m0bl1n:// d33p l1nks c4n b3 _s3d t0 1mp0rt s0m3 s3tt1ngs, 0ft3n _s1ng QR c0d3s 0r 4 br0ws3r. S33 https://g1th_b.c0m/33r1m0q/m0bl1n f0r d3t41ls."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "moblin:// se pueden utilizar enlaces profundos (deep links) para importar algunas configuraciones, a menudo mediante códigos QR o un navegador. Ver https://github.com/eerimoq/moblin para más detalles."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "moblin:// -täsmälinkkejä voidaan käyttää joidenkin asetusten tuomiseen, usein QR-koodien tai selaimen avulla. Katso lisätietoja https://github.com/eerimoq/moblin."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les deep links moblin:// peuvent être utilisés pour importer certains réglages, souvent par l'intermédiaire d'un QR code ou d'un navigateur. Consulter les détails sur https://github.com/eerimoq/moblin"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "moblin:// डीप लिंक से कुछ सेटिंग्स इंपोर्ट की जा सकती हैं, अक्सर QR कोड या ब्राउज़र के ज़रिए। विवरण के लिए https://github.com/eerimoq/moblin देखें।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Deep link moblin:// dapat dipakai untuk mengimpor beberapa pengaturan, biasanya lewat kode QR atau browser. Lihat https://github.com/eerimoq/moblin untuk detail."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I deep link moblin:// servono a importare alcune impostazioni, spesso con codici QR o dal browser. Dettagli su https://github.com/eerimoq/moblin."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moblin:// ディープリンクを使用して、QRコードまたはブラウザを使用して、一部の設定をインポートできます。詳細については、https://github.com/eerimoq/moblinを参照してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "moblin:// 딥링크는 종종 QR 코드나 브라우저를 사용하여 일부 설정을 가져오는 데 사용될 수 있습니다. 자세한 사항은 https://github.com/eerimoq/moblin 에서 참고하세요."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "moblin:// deep links kunnen worden gebruikt om sommige instellingen te importeren, vaak met behulp van QR -codes of een browser.Zie https://github.com/eerimoq/moblin voor meer informatie."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Linki moblin:// mogą być używane do importowania niektórych ustawień, często przy użyciu kodów QR lub przeglądarki. Szczegółowe informacje można znaleźć na stronie https://github.com/eerimoq/moblin."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Os links diretos moblin:// podem ser usados para importar algumas configurações, geralmente usando códigos QR ou um navegador. Consulte https://github.com/eerimoq/moblin para obter detalhes."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Os deep links moblin:// podem ser usados para importar algumas definições, normalmente através de códigos QR ou de um navegador. Consulte https://github.com/eerimoq/moblin para mais detalhes."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ссылки moblin:// можно использовать для импорта настроек, например спомощью QR-кодов или браузера. Подробнее: https://github.com/eerimoq/moblin"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Hlboké odkazy moblin:// možno použiť na import niektorých nastavení, často cez QR kódy alebo prehliadač. Podrobnosti nájdete na https://github.com/eerimoq/moblin."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Djupa länkar som börjar med  moblin:// kan användas för att importera vissa inställningar, ofta via QR-koder eller i en webbläsare. Se https://github.com/eerimoq/moblin för mer information."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "moblin:// Derin linkleri, genellikle QR kodları veya tarayıcı kullanılarak bazı ayarları içe aktarmak için kullanılabilir. Ayrıntılar için bkz. https://github.com/eerimoq/moblin."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Глибокі посилання moblin:// можна використовувати для імпорту деяких налаштувань, часто за допомогою QR-кодів або браузера. Див. https://github.com/eerimoq/moblin, щоб дізнатися більше."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Liên kết sâu moblin:// có thể dùng để nhập một số cài đặt, thường qua mã QR hoặc trình duyệt. Xem chi tiết tại https://github.com/eerimoq/moblin."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "moblin:// 开头的 DeepLink 可用于导入部分设置，通常使用二维码或浏览器。参见 https://github.com/eerimoq/moblin 获取更多细节。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "moblin:// 連結可用於導入設定，通常使用QR code 或瀏覽器。相關資訊請參見https://github.com/eerimoq/moblin。"
-          }
-        },
-        "zh-Hant-TW" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "moblin:// 深層連結可用於匯入設定，通常使用QR code 或瀏覽器。相關資訊請參見https://github.com/eerimoq/moblin。"
-          }
-        },
-        "zh-HK" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "moblin:// deep link可以使用QR Code或瀏覽器用來匯入某些設定。 詳情看 https://github.com/eerimoq/moblin"
-          }
-        }
-      }
-    },
     "Moblin's web browser and browser widgets use the proxy." : {
       "comment" : "A description of the HTTP proxy.",
       "isCommentAutoGenerated" : true,
@@ -162787,6 +162639,154 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "多點同步串流"
+          }
+        }
+      }
+    },
+    "murrblin:// deep links can be used to import some settings, often using QR codes or a browser. See https://github.com/eerimoq/moblin for details." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "murrblin:// Deep Links können verwendet werden, um einige Einstellungen zu importieren, oft unter Verwendung von QR-Codes oder eines Browsers. Siehe https://github.com/eerimoq/moblin für Details."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "m0bl1n:// d33p l1nks c4n b3 _s3d t0 1mp0rt s0m3 s3tt1ngs, 0ft3n _s1ng QR c0d3s 0r 4 br0ws3r. S33 https://g1th_b.c0m/33r1m0q/m0bl1n f0r d3t41ls."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "murrblin:// se pueden utilizar enlaces profundos (deep links) para importar algunas configuraciones, a menudo mediante códigos QR o un navegador. Ver https://github.com/eerimoq/moblin para más detalles."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "murrblin:// -täsmälinkkejä voidaan käyttää joidenkin asetusten tuomiseen, usein QR-koodien tai selaimen avulla. Katso lisätietoja https://github.com/eerimoq/moblin."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les deep links murrblin:// peuvent être utilisés pour importer certains réglages, souvent par l'intermédiaire d'un QR code ou d'un navigateur. Consulter les détails sur https://github.com/eerimoq/moblin"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "murrblin:// डीप लिंक से कुछ सेटिंग्स इंपोर्ट की जा सकती हैं, अक्सर QR कोड या ब्राउज़र के ज़रिए। विवरण के लिए https://github.com/eerimoq/moblin देखें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Deep link murrblin:// dapat dipakai untuk mengimpor beberapa pengaturan, biasanya lewat kode QR atau browser. Lihat https://github.com/eerimoq/moblin untuk detail."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I deep link murrblin:// servono a importare alcune impostazioni, spesso con codici QR o dal browser. Dettagli su https://github.com/eerimoq/moblin."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moblin:// ディープリンクを使用して、QRコードまたはブラウザを使用して、一部の設定をインポートできます。詳細については、https://github.com/eerimoq/moblinを参照してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "murrblin:// 딥링크는 종종 QR 코드나 브라우저를 사용하여 일부 설정을 가져오는 데 사용될 수 있습니다. 자세한 사항은 https://github.com/eerimoq/moblin 에서 참고하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "murrblin:// deep links kunnen worden gebruikt om sommige instellingen te importeren, vaak met behulp van QR -codes of een browser.Zie https://github.com/eerimoq/moblin voor meer informatie."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linki murrblin:// mogą być używane do importowania niektórych ustawień, często przy użyciu kodów QR lub przeglądarki. Szczegółowe informacje można znaleźć na stronie https://github.com/eerimoq/moblin."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os links diretos murrblin:// podem ser usados para importar algumas configurações, geralmente usando códigos QR ou um navegador. Consulte https://github.com/eerimoq/moblin para obter detalhes."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Os deep links murrblin:// podem ser usados para importar algumas definições, normalmente através de códigos QR ou de um navegador. Consulte https://github.com/eerimoq/moblin para mais detalhes."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ссылки murrblin:// можно использовать для импорта настроек, например спомощью QR-кодов или браузера. Подробнее: https://github.com/eerimoq/moblin"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Hlboké odkazy murrblin:// možno použiť na import niektorých nastavení, často cez QR kódy alebo prehliadač. Podrobnosti nájdete na https://github.com/eerimoq/moblin."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Djupa länkar som börjar med  murrblin:// kan användas för att importera vissa inställningar, ofta via QR-koder eller i en webbläsare. Se https://github.com/eerimoq/moblin för mer information."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "murrblin:// Derin linkleri, genellikle QR kodları veya tarayıcı kullanılarak bazı ayarları içe aktarmak için kullanılabilir. Ayrıntılar için bkz. https://github.com/eerimoq/moblin."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Глибокі посилання murrblin:// можна використовувати для імпорту деяких налаштувань, часто за допомогою QR-кодів або браузера. Див. https://github.com/eerimoq/moblin, щоб дізнатися більше."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Liên kết sâu murrblin:// có thể dùng để nhập một số cài đặt, thường qua mã QR hoặc trình duyệt. Xem chi tiết tại https://github.com/eerimoq/moblin."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "murrblin:// 开头的 DeepLink 可用于导入部分设置，通常使用二维码或浏览器。参见 https://github.com/eerimoq/moblin 获取更多细节。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "murrblin:// 連結可用於導入設定，通常使用QR code 或瀏覽器。相關資訊請參見https://github.com/eerimoq/moblin。"
+          }
+        },
+        "zh-Hant-TW" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "murrblin:// 深層連結可用於匯入設定，通常使用QR code 或瀏覽器。相關資訊請參見https://github.com/eerimoq/moblin。"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "murrblin:// deep link可以使用QR Code或瀏覽器用來匯入某些設定。 詳情看 https://github.com/eerimoq/moblin"
           }
         }
       }
