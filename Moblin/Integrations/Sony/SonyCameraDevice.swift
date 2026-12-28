@@ -83,6 +83,7 @@ final class SonyCameraDevice {
     private var currentRunId: UUID?
     private var streamingModeEnabled = false
     private var isStreamingModeOn = false
+    private var isWifiSettable = false
     private var turnOffStreamingMode = true
     private var isStreaming = false
     private var waitCount = 0
@@ -197,6 +198,9 @@ final class SonyCameraDevice {
             throw "Unexpected Sony camera open response \(response.hexString())"
         }
         getResponseId = CBUUID(data: Data(response.suffix(2)))
+        isWifiSettable = try await isSonyCameraWifiSettable(
+            functions: get(type: SonyCameraTunnelGetType.functions.rawValue, body: Data([0xFF, 0xFF]))
+        )
         try await handleStatus(SonyCameraStatus(data: connection.read(sonyCameraStatusId)))
         try await connection.subscribe(sonyCameraNetworkId)
         try await readNetwork()
@@ -344,6 +348,7 @@ final class SonyCameraDevice {
                 if try await isWifiOn() {
                     if state != .waitingForWifiOff {
                         logger.info("sony-camera: \(error)")
+                        try await setWifi(isOn: false)
                         setState(.waitingForWifiOff)
                     }
                 } else {
@@ -383,7 +388,10 @@ final class SonyCameraDevice {
                 if try await isWifiOn() {
                     return
                 }
-                setState(.waitingForWifiOn)
+                if state != .waitingForWifiOn {
+                    try await setWifi(isOn: true)
+                    setState(.waitingForWifiOn)
+                }
                 try await stayAwakeAndSleep(runId: runId)
             } catch {
                 try await reconnect(runId: runId, deviceId: deviceId, error: error)
@@ -418,6 +426,19 @@ final class SonyCameraDevice {
         }
         delegate?.sonyCameraDeviceNetwork(self, network: network)
         return network
+    }
+
+    private func setWifi(isOn: Bool) async throws {
+        guard isWifiSettable else {
+            return
+        }
+        isWifiSettable = false
+        do {
+            try await set(.wifi, Data([isOn ? sonyCameraOn : sonyCameraOff]))
+            logger.info("sony-camera: Turned \(isOn ? "on" : "off") WiFi")
+        } catch let error as SonyCameraRejectedError {
+            logger.info("sony-camera: \(error)")
+        }
     }
 
     private func isWifiOn() async throws -> Bool {
@@ -549,6 +570,9 @@ final class SonyCameraDevice {
             (4, []), (5, []), (6, []), (8, []), (9, []), (10, []), (11, []), (12, []), (13, []),
             (17, []), (19, []), (20, []), (21, []),
         ] as [(UInt32, [UInt8])] {
+            guard connection.isConnected() else {
+                return
+            }
             let value: String
             do {
                 value = try await get(type: type, body: Data(body)).hexString()

@@ -246,6 +246,12 @@ struct SonyCameraBleProtocolSuite {
         #expect(cameraLatency.closest(latency: latency) == expected)
     }
 
+    @Test(arguments: [("00020001", false), ("000200010003", true), ("0300", false), ("", false)])
+    func wifiSettable(hexString: String, expected: Bool) throws {
+        let functions = try Data(hexString: hexString)
+        #expect(isSonyCameraWifiSettable(functions: functions) == expected)
+    }
+
     @Test
     func packLatency() {
         #expect(packSonyCameraLatency(1000).hexString() == "03e8")
