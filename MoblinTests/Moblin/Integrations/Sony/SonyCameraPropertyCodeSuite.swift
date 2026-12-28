@@ -86,6 +86,28 @@ struct SonyCameraPropertyCodeSuite {
         #expect(properties.text(.lens) == "E 9mm")
     }
 
+    @Test(arguments: [("", nil), ("----", nil), ("E 9mm", "E 9mm"), ("FE 24-70mm", "FE 24-70mm")]
+        as [(String, String?)])
+    func text(value: String, expected: String?) {
+        let properties = [SonyCameraPropertyCode.lens.rawValue: makeProperty(.lens, .string(value))]
+        #expect(properties.text(.lens) == expected)
+    }
+
+    @Test(arguments: [(0, 0, nil), (60, 0, 60), (0, 120, 120), (60, 120, 60)] as [(UInt64, UInt64, Int64?)])
+    func remainingRecordingTime(slot1: UInt64, slot2: UInt64, expected: Int64?) {
+        let properties = [
+            SonyCameraPropertyCode.remainingRecordingTime.rawValue: makeProperty(
+                .remainingRecordingTime,
+                .unsigned(slot1)
+            ),
+            SonyCameraPropertyCode.remainingRecordingTimeSlot2.rawValue: makeProperty(
+                .remainingRecordingTimeSlot2,
+                .unsigned(slot2)
+            ),
+        ]
+        #expect(properties.remainingRecordingTime() == expected)
+    }
+
     private func makeProperty(_ code: SonyCameraPropertyCode,
                               _ value: SonyCameraValue) -> SonyCameraProperty
     {

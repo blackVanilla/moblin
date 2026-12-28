@@ -15,6 +15,7 @@ enum SonyCameraPropertyCode: UInt16 {
     case recordingState = 0xD21D
     case iso = 0xD21E
     case remainingRecordingTime = 0xD24A
+    case remainingRecordingTimeSlot2 = 0xD258
 }
 
 let sonyCameraAdjustableProperties: [SonyCameraPropertyCode] = [
@@ -46,8 +47,14 @@ extension SonyCameraProperties {
         return Int(percentage)
     }
 
+    func remainingRecordingTime() -> Int64? {
+        [.remainingRecordingTime, .remainingRecordingTimeSlot2]
+            .compactMap { get($0)?.value.number() }
+            .first { $0 > 0 }
+    }
+
     func text(_ code: SonyCameraPropertyCode) -> String? {
-        guard case let .string(text) = get(code)?.value, !text.isEmpty else {
+        guard case let .string(text) = get(code)?.value, !text.allSatisfy({ $0 == "-" }) else {
             return nil
         }
         return text

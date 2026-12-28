@@ -173,12 +173,14 @@ extension Model: SonyCameraDeviceDelegate {
                 title: String(localized: "Failed to pair with \(device.name)"),
                 subTitle: String(localized: "Open the Bluetooth pairing screen on the camera")
             )
+            device.isStarted = false
         case .failed:
             if device.isStarted {
                 makeErrorToast(
                     title: String(localized: "\(device.name) failed to stream"),
                     subTitle: String(localized: "Make sure the camera is on and connected to WiFi")
                 )
+                device.isStarted = device.autoRestartStream
                 restartSonyCameraLiveStreamIfNeededAfterDelay(device: device)
             } else {
                 makeErrorToast(title: String(localized: "Failed to connect to \(device.name)"))
