@@ -158,6 +158,11 @@ extension Model: SonyCameraDeviceDelegate {
                 title: String(localized: "Pairing with \(device.name)"),
                 subTitle: String(localized: "Open the Bluetooth pairing screen on the camera")
             )
+        case .waitingForWifiOff:
+            makeToast(
+                title: String(localized: "Turn off WiFi on \(device.name)"),
+                subTitle: String(localized: "The camera only accepts a new URL when its WiFi is off")
+            )
         case .waitingForWifiOn:
             makeToast(
                 title: String(localized: "Turn on WiFi on \(device.name)"),

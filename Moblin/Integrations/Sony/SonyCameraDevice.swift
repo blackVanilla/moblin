@@ -15,6 +15,7 @@ enum SonyCameraDeviceState {
     case pairing
     case pairingFailed
     case configuring
+    case waitingForWifiOff
     case waitingForWifiOn
     case waitingForRemoteShootingOff
     case startingStream
@@ -263,13 +264,24 @@ final class SonyCameraDevice {
 
     private func openDestination(runId: UUID) async throws {
         var attempt = 0
-        while try await send(.set, SonyCameraTunnelSetType.openDestination.rawValue, Data()).first != 0 {
+        while true {
+            let response = try await send(
+                .set,
+                SonyCameraTunnelSetType.openDestination.rawValue,
+                Data()
+            )
+            if response.first == 0 {
+                return
+            }
             if try await isWifiOn() {
-                setState(.waitingForRemoteShootingOff)
+                if state != .waitingForWifiOff {
+                    logger.info("sony-camera: New destination rejected with \(response.hexString())")
+                    setState(.waitingForWifiOff)
+                }
             } else {
                 attempt += 1
                 if attempt == maximumOpenDestinationAttempts {
-                    throw "Sony camera does not accept a new destination"
+                    throw "Sony camera rejected a new destination with \(response.hexString())"
                 }
             }
             try await stayAwakeAndSleep(runId: runId)
