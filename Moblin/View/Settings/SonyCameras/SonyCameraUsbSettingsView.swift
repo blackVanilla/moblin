@@ -48,7 +48,7 @@ extension SonyCameraPropertyCode {
             String(localized: "Recording")
         case .iso:
             String(localized: "ISO")
-        case .remainingRecordingTime:
+        case .remainingRecordingTime, .remainingRecordingTimeSlot2:
             String(localized: "Remaining recording time")
         }
     }
@@ -89,7 +89,7 @@ private struct InformationView: View {
             if let percentage = properties.batteryPercentage() {
                 TextItemView(name: SonyCameraPropertyCode.battery.toString(), value: "\(percentage)%")
             }
-            if let seconds = properties.get(.remainingRecordingTime)?.value.number() {
+            if let seconds = properties.remainingRecordingTime() {
                 TextItemView(
                     name: SonyCameraPropertyCode.remainingRecordingTime.toString(),
                     value: Duration.seconds(seconds).formatted()
