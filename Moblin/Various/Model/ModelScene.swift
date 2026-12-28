@@ -445,6 +445,8 @@ extension Model {
             attachBufferedCamera(cameraId: scene.videoSource.whepCameraId, scene: scene, resolver: resolver)
         case .mobcam:
             attachBufferedCamera(cameraId: scene.videoSource.mobcamCameraId, scene: scene, resolver: resolver)
+        case .sonyUsb:
+            attachBufferedCamera(cameraId: sonyUsbCameraId, scene: scene, resolver: resolver)
         case .mediaPlayer:
             mediaPlayers[scene.videoSource.mediaPlayerCameraId]?.activate()
             attachBufferedCamera(
@@ -802,6 +804,8 @@ extension Model {
             activeBufferedVideoIds.contains(scene.videoSource.whepCameraId)
         case .mobcam:
             activeBufferedVideoIds.contains(scene.videoSource.mobcamCameraId)
+        case .sonyUsb:
+            activeBufferedVideoIds.contains(sonyUsbCameraId)
         case .external:
             isExternalCameraConnected(cameraId: scene.videoSource.externalCameraId)
         case .screenCapture:

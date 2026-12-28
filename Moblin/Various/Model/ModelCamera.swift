@@ -42,6 +42,7 @@ class VideoSources: ObservableObject {
     @Published var whip: [Camera] = []
     @Published var whep: [Camera] = []
     @Published var mobcam: [Camera] = []
+    @Published var sonyUsb: [Camera] = []
     @Published var mediaPlayer: [Camera] = []
     @Published var screenCapture: [Camera] = []
 
@@ -67,6 +68,7 @@ class VideoSources: ObservableObject {
         cameras += whip
         cameras += whep
         cameras += mobcam
+        cameras += sonyUsb
         cameras += mediaPlayer
         cameras.append(Camera(id: defaultScreenCaptureCameraId.uuidString, name: screenCaptureCameraName))
         cameras += screenCapture
@@ -582,6 +584,7 @@ extension Model {
         updateWhipVideoSources()
         updateWhepVideoSources()
         updateMobcamVideoSources()
+        updateSonyUsbVideoSources()
         updateMediaPlayerVideoSources()
         updateScreenCaptureVideoSources()
     }
@@ -684,6 +687,8 @@ extension Model {
             .whep(id: id)
         } else if let id = getMobcamStream(idString: cameraId)?.id {
             .mobcam(id: id)
+        } else if cameraId == sonyUsbCameraId.uuidString {
+            .sonyUsb
         } else if let id = getMediaPlayer(idString: cameraId)?.id {
             .mediaPlayer(id: id)
         } else if isBackCamera(cameraId: cameraId) {
@@ -724,6 +729,8 @@ extension Model {
             .whep(id: id)
         } else if let id = getMobcamStream(id: cameraId)?.id {
             .mobcam(id: id)
+        } else if cameraId == sonyUsbCameraId {
+            .sonyUsb
         } else if let id = getMediaPlayer(id: cameraId)?.id {
             .mediaPlayer(id: id)
         } else if let id = getScreenCapture(id: cameraId)?.id {
@@ -760,6 +767,8 @@ extension Model {
             return id.uuidString
         case let .mobcam(id: id):
             return id.uuidString
+        case .sonyUsb:
+            return sonyUsbCameraId.uuidString
         case let .mediaPlayer(id):
             return id.uuidString
         case let .external(id, _):
@@ -818,6 +827,8 @@ extension Model {
             return getWhepStream(id: id)?.camera() ?? unknownSad
         case let .mobcam(id):
             return getMobcamStream(id: id)?.camera() ?? unknownSad
+        case .sonyUsb:
+            return String(localized: "Sony camera (USB)")
         case let .mediaPlayer(id):
             return getMediaPlayer(id: id)?.camera() ?? unknownSad
         case let .external(_, name):
@@ -946,6 +957,8 @@ extension Model {
             id
         case let .mobcam(id: id):
             id
+        case .sonyUsb:
+            sonyUsbCameraId
         case let .mediaPlayer(id: id):
             id
         case let .screenCapture(id: id):

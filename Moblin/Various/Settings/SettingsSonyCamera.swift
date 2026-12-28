@@ -140,20 +140,28 @@ class SettingsSonyCamera: Codable, Identifiable, ObservableObject, Named {
 
 class SettingsSonyCameras: Codable, ObservableObject {
     @Published var devices: [SettingsSonyCamera] = []
+    @Published var usbEnabled: Bool = false
+    @Published var usbVideo: Bool = true
 
     init() {}
 
     enum CodingKeys: CodingKey {
         case devices
+        case usbEnabled
+        case usbVideo
     }
 
     func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(.devices, devices)
+        try container.encode(.usbEnabled, usbEnabled)
+        try container.encode(.usbVideo, usbVideo)
     }
 
     required init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         devices = container.decode(.devices, [SettingsSonyCamera].self, [])
+        usbEnabled = container.decode(.usbEnabled, Bool.self, false)
+        usbVideo = container.decode(.usbVideo, Bool.self, true)
     }
 }
