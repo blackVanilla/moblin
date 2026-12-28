@@ -39,4 +39,29 @@ struct SettingsSonyCameraSuite {
         #expect(decoded.streamSettings() == SonyCameraStreamSettings())
         #expect(!decoded.canStartLive())
     }
+
+    @Test
+    func encodeAndDecodeCameras() throws {
+        let cameras = SettingsSonyCameras()
+        cameras.devices = [SettingsSonyCamera()]
+        cameras.usbEnabled = true
+        cameras.usbVideo = false
+        let decoded = try JSONDecoder().decode(
+            SettingsSonyCameras.self,
+            from: JSONEncoder().encode(cameras)
+        )
+        #expect(decoded.devices.map(\.id) == cameras.devices.map(\.id))
+        #expect(decoded.usbEnabled)
+        #expect(!decoded.usbVideo)
+    }
+
+    @Test
+    func videoSourceSonyUsb() throws {
+        let scene = SettingsScene(name: "Sony")
+        scene.videoSource.updateCameraId(settingsCameraId: .sonyUsb)
+        let decoded = try JSONDecoder().decode(SettingsScene.self, from: JSONEncoder().encode(scene))
+        #expect(decoded.videoSource.cameraPosition == .sonyUsb)
+        #expect(decoded.videoSource.getBufferedCameraId() == sonyUsbCameraId)
+        #expect(decoded.videoSource.isNetwork(cameraId: sonyUsbCameraId))
+    }
 }

@@ -1,3 +1,4 @@
+import CoreMedia
 import Foundation
 
 extension Model {
@@ -45,6 +46,7 @@ extension Model {
             sonyCameraDevices.removeValue(forKey: deviceId)
         }
         autoStartSonyCameras()
+        reloadSonyCameraUsb()
     }
 
     func restartSonyCameraLiveStreamIfNeededAfterDelay(device: SettingsSonyCamera) {
@@ -139,5 +141,56 @@ extension Model: SonyCameraDeviceDelegate {
 
     func sonyCameraDeviceBattery(_ sonyCameraDevice: SonyCameraDevice, percentage: Int) {
         getSonyCameraSettings(sonyCameraDevice)?.batteryPercentage = percentage
+    }
+}
+
+private let sonyUsbCameraLatency = 0.2
+
+extension Model {
+    func reloadSonyCameraUsb() {
+        stopSonyCameraUsb()
+        updateSonyUsbVideoSources()
+        guard database.sonyCameras.usbEnabled else {
+            return
+        }
+        sonyCameraUsb.delegate = self
+        sonyCameraUsb.start(liveView: database.sonyCameras.usbVideo, latency: sonyUsbCameraLatency)
+    }
+
+    func stopSonyCameraUsb() {
+        sonyCameraUsb.stop()
+    }
+
+    func updateSonyUsbVideoSources() {
+        let sonyCameras = database.sonyCameras
+        videoSources.sonyUsb = sonyCameras.usbEnabled && sonyCameras.usbVideo ? [
+            Camera(id: sonyUsbCameraId.uuidString, name: String(localized: "Sony camera (USB)")),
+        ] : []
+    }
+}
+
+extension Model: SonyCameraUsbDelegate {
+    func sonyCameraUsbState(state: SonyCameraUsbState) {
+        sonyCameraUsbProvider.state = state
+    }
+
+    func sonyCameraUsbProperties(properties: SonyCameraProperties) {
+        sonyCameraUsbProvider.properties = properties
+    }
+
+    func sonyCameraUsbVideoStarted() {
+        media.addBufferedVideo(
+            cameraId: sonyUsbCameraId,
+            name: String(localized: "Sony camera (USB)"),
+            latency: sonyUsbCameraLatency
+        )
+    }
+
+    func sonyCameraUsbVideoStopped() {
+        media.removeBufferedVideo(cameraId: sonyUsbCameraId)
+    }
+
+    nonisolated func sonyCameraUsbOnVideoBuffer(_ sampleBuffer: CMSampleBuffer) {
+        media.appendBufferedVideoSampleBuffer(cameraId: sonyUsbCameraId, sampleBuffer: sampleBuffer)
     }
 }

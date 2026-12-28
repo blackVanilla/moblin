@@ -21,6 +21,7 @@ enum SettingsCameraId {
     case whip(id: UUID)
     case whep(id: UUID)
     case mobcam(id: UUID)
+    case sonyUsb
     case mediaPlayer(id: UUID)
     case external(id: CameraId, name: String)
     case screenCapture(id: UUID)

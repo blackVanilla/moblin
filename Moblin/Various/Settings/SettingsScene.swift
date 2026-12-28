@@ -3039,6 +3039,7 @@ enum SettingsSceneCameraPosition: String, Codable, CaseIterable {
     case whip = "WHIP"
     case whep = "WHEP"
     case mobcam = "Mobcam"
+    case sonyUsb = "Sony USB"
     case mediaPlayer = "Media player"
     case screenCapture = "Screen capture"
     case accsoonSeeMo = "Accsoon SeeMo"
@@ -3159,7 +3160,7 @@ struct SettingsVideoSource {
             try container.encode(.screenCaptureCameraId, screenCaptureCameraId)
         case .accsoonSeeMo:
             try container.encode(.accsoonSeeMoCameraId, accsoonSeeMoCameraId)
-        case .backTripleLowEnergy, .backDualLowEnergy, .backWideDualLowEnergy, .none:
+        case .sonyUsb, .backTripleLowEnergy, .backDualLowEnergy, .backWideDualLowEnergy, .none:
             break
         }
     }
@@ -3188,6 +3189,8 @@ struct SettingsVideoSource {
             .whep(id: whepCameraId)
         case .mobcam:
             .mobcam(id: mobcamCameraId)
+        case .sonyUsb:
+            .sonyUsb
         case .mediaPlayer:
             .mediaPlayer(id: mediaPlayerCameraId)
         case .screenCapture:
@@ -3237,6 +3240,8 @@ struct SettingsVideoSource {
         case let .mobcam(id: id):
             cameraPosition = .mobcam
             mobcamCameraId = id
+        case .sonyUsb:
+            cameraPosition = .sonyUsb
         case let .mediaPlayer(id: id):
             cameraPosition = .mediaPlayer
             mediaPlayerCameraId = id
@@ -3313,6 +3318,8 @@ struct SettingsVideoSource {
             mobcamCameraId
         case .accsoonSeeMo:
             accsoonSeeMoCameraId
+        case .sonyUsb:
+            sonyUsbCameraId
         case .mediaPlayer:
             mediaPlayerCameraId
         case .screenCapture:
@@ -3342,6 +3349,8 @@ struct SettingsVideoSource {
             cameraId == mobcamCameraId
         case .accsoonSeeMo:
             cameraId == accsoonSeeMoCameraId
+        case .sonyUsb:
+            cameraId == sonyUsbCameraId
         default:
             false
         }

@@ -106,6 +106,17 @@ struct SonyCamerasSettingsView: View {
                     SwipeLeftToDeleteHelpView(kind: String(localized: "a device"))
                 }
             }
+            Section {
+                NavigationLink {
+                    SonyCameraUsbSettingsView(
+                        model: model,
+                        sonyCameras: sonyCameras,
+                        usb: model.sonyCameraUsbProvider
+                    )
+                } label: {
+                    Label("USB control", systemImage: "cable.connector")
+                }
+            }
         }
         .navigationTitle("Sony cameras")
     }

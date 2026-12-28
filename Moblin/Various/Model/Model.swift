@@ -404,6 +404,12 @@ class ExternalDisplay: ObservableObject {
 }
 
 @MainActor
+class SonyCameraUsbProvider: ObservableObject {
+    @Published var state: SonyCameraUsbState = .idle
+    @Published var properties: SonyCameraProperties = [:]
+}
+
+@MainActor
 class GoProState: ObservableObject {
     @Published var launchLiveStreamSelection: UUID?
     @Published var wifiCredentialsSelection: UUID?
@@ -759,6 +765,8 @@ final class Model: NSObject, ObservableObject {
     var djiDevices: [UUID: DjiDevice] = [:]
     var goProDevices: [UUID: GoProDevice] = [:]
     var sonyCameraDevices: [UUID: SonyCameraDevice] = [:]
+    let sonyCameraUsb = SonyCameraUsb()
+    let sonyCameraUsbProvider = SonyCameraUsbProvider()
     let autoSceneSwitcher = AutoSceneSwitcherProvider()
     var currentCatPrinterSettings: SettingsCatPrinter?
     var catPrinters: [UUID: CatPrinter] = [:]
@@ -1389,6 +1397,7 @@ final class Model: NSObject, ObservableObject {
         reloadWhepClient()
         reloadMobcamClient()
         reloadAccsoonSeeMo()
+        reloadSonyCameraUsb()
     }
 
     @objc func handleApplicationDidChangeActive(notification: NSNotification) {
@@ -1710,6 +1719,7 @@ final class Model: NSObject, ObservableObject {
             reloadAudioSession()
             reloadIngests()
             reloadDjiDevices()
+            autoStartSonyCameras()
             reloadBrowserWidgets()
             chatTextToSpeech.reset(running: true)
             startTextVariableManagers()
@@ -1770,6 +1780,7 @@ final class Model: NSObject, ObservableObject {
         stopRtspClient()
         stopWhepClient()
         stopMobcamClient()
+        stopSonyCameraUsb()
         stopWhipServer()
         stopAccsoonSeeMo()
         teardownAudioSession()

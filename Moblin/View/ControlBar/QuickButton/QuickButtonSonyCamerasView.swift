@@ -37,6 +37,7 @@ struct QuickButtonSonyCamerasView: View {
                     }
                 }
             }
+            SonyCameraUsbControlView(model: model, usb: model.sonyCameraUsbProvider)
             ShortcutSectionView {
                 NavigationLink {
                     SonyCamerasSettingsView(model: model, sonyCameras: sonyCameras)

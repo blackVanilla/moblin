@@ -40,10 +40,29 @@ struct SonyCameraProperty: Equatable {
         switch form {
         case let .list(settable, _):
             settable
-        case .none, .range:
+        case let .range(minimum, maximum, step):
+            sonyCameraRangeValues(minimum: minimum, maximum: maximum, step: step)
+        case .none:
             []
         }
     }
+}
+
+private func sonyCameraRangeValues(
+    minimum: SonyCameraValue,
+    maximum: SonyCameraValue,
+    step: SonyCameraValue
+) -> [SonyCameraValue] {
+    guard case let .unsigned(minimum) = minimum,
+          case let .unsigned(maximum) = maximum,
+          case let .unsigned(step) = step,
+          step > 0,
+          maximum >= minimum,
+          (maximum - minimum) / step < 200
+    else {
+        return []
+    }
+    return stride(from: minimum, through: maximum, by: Int(step)).map { .unsigned($0) }
 }
 
 func parseSonyCameraProperties(data: Data) throws -> [SonyCameraProperty] {
