@@ -33,6 +33,7 @@ enum SonyCameraTunnelOperation: UInt16 {
 }
 
 enum SonyCameraTunnelGetType: UInt32 {
+    case functions = 2
     case url = 7
     case resolution = 8
     case fps = 9
@@ -53,6 +54,7 @@ enum SonyCameraTunnelSetType: UInt32 {
     case latency = 10
     case streamingMode = 0x11
     case streaming = 0x12
+    case wifi = 0x15
 }
 
 let sonyCameraTunnelOpenType: UInt32 = 1
@@ -227,6 +229,13 @@ func packSonyCameraLatency(_ latency: UInt16) -> Data {
     let writer = ByteWriter()
     writer.writeUInt16(latency)
     return writer.data
+}
+
+func isSonyCameraWifiSettable(functions: Data) -> Bool {
+    let functions = Data(functions)
+    return stride(from: 0, to: functions.count - 1, by: 2).contains {
+        functions[$0] == 0 && functions[$0 + 1] == 3
+    }
 }
 
 func parseSonyCameraPort(body: Data) throws -> UInt16? {

@@ -15,6 +15,7 @@ private final class FakeCamera {
     var imageQuality: UInt8 = 2
     var bitrate: UInt16 = 60
     var isWifiOn = true
+    var isWifiSettable = false
     var streamingModeRefusalCode: UInt8?
     var isRejectingSettings = false
     var failingStarts = 0
@@ -127,6 +128,8 @@ private final class FakeConnection: SonyCameraConnection {
 
     private func get(_ type: SonyCameraTunnelGetType) -> Data {
         switch type {
+        case .functions:
+            Data(camera.isWifiSettable ? [0, 2, 0, 1, 0, 3] : [0, 2, 0, 1])
         case .url:
             Data(camera.url.utf8)
         case .resolution:
@@ -170,6 +173,8 @@ private final class FakeConnection: SonyCameraConnection {
                 return code
             }
             camera.isStreamingModeOn = body[0] == sonyCameraOn
+        case .wifi:
+            camera.isWifiOn = body[0] == sonyCameraOn
         case .streaming:
             guard camera.isStreamingModeOn else {
                 return 1
@@ -223,6 +228,7 @@ private final class User: SonyCameraDeviceDelegate {
     var states: [SonyCameraDeviceState] = []
     var writtenStreamKey: String?
     var settingsRejectedCount = 0
+    var isTogglingWifi = true
 
     init(camera: FakeCamera) {
         self.camera = camera
@@ -231,9 +237,9 @@ private final class User: SonyCameraDeviceDelegate {
     func sonyCameraDeviceState(_: SonyCameraDevice, state: SonyCameraDeviceState) {
         states.append(state)
         switch state {
-        case .waitingForWifiOff:
+        case .waitingForWifiOff where isTogglingWifi:
             camera.isWifiOn = false
-        case .waitingForWifiOn:
+        case .waitingForWifiOn where isTogglingWifi:
             camera.isWifiOn = true
             camera.failingStarts = 2
         case .refusingToStream:
@@ -304,6 +310,18 @@ struct SonyCameraDeviceSuite {
         #expect(camera.fps == 2)
         #expect(camera.bitrate == 90)
         #expect(user.settingsRejectedCount == 0)
+    }
+
+    @Test
+    func wifiIsTurnedOffAndOnByMoblin() async throws {
+        user.isTogglingWifi = false
+        camera.isWifiSettable = true
+        device.startLiveStream(deviceId: UUID(), settings: settings)
+        try await user.waitFor([.streaming, .failed])
+        #expect(user.states.last == .streaming)
+        #expect(camera.url == url)
+        #expect(camera.isWifiOn)
+        #expect(camera.writes.filter { $0 == .wifi }.count == 2)
     }
 
     @Test(arguments: ["key", nil])
