@@ -240,6 +240,11 @@ private struct SettingsContentView: View {
                 Label("GoPro", systemImage: "appletvremote.gen1")
             }
             NavigationLink {
+                SonyCamerasSettingsView(model: model, sonyCameras: database.sonyCameras)
+            } label: {
+                Label("Sony cameras", systemImage: "camera")
+            }
+            NavigationLink {
                 CatPrintersSettingsView(model: model, catPrinters: database.catPrinters)
             } label: {
                 Label("Cat printers", systemImage: "pawprint")

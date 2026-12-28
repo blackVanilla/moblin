@@ -353,6 +353,10 @@ struct QuickButtonsInnerView: View {
         model.toggleShowingPanel(type: .goPro, panel: .goPro)
     }
 
+    private func sonyCamerasAction() {
+        model.toggleShowingPanel(type: .sonyCameras, panel: .sonyCameras)
+    }
+
     private func replayAction() {
         model.streamOverlay.showingReplay.toggle()
         model.toggleQuickButton(type: .replay)
@@ -901,6 +905,18 @@ struct QuickButtonsInnerView: View {
                                 stopFilteringUnlessPresentingDialog()
                             }
                             ButtonTextOverlayView(text: String(localized: "GoPro"))
+                        }
+                    case .sonyCameras:
+                        ZStack {
+                            QuickButtonImage(model: model,
+                                             quickButtonsSettings: quickButtonsSettings,
+                                             button: button,
+                                             buttonSize: size)
+                            {
+                                sonyCamerasAction()
+                                stopFilteringUnlessPresentingDialog()
+                            }
+                            ButtonTextOverlayView(text: String(localized: "Sony"))
                         }
                     case .replay:
                         QuickButtonImage(model: model,

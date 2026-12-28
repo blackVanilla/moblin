@@ -77,6 +77,12 @@ class ByteReader {
         return UInt64(high) << 32 | UInt64(low)
     }
 
+    func readUInt64Le() throws -> UInt64 {
+        let low = try readUInt32Le()
+        let high = try readUInt32Le()
+        return UInt64(high) << 32 | UInt64(low)
+    }
+
     func readDouble() throws -> Double {
         guard bytesAvailable >= ByteReader.sizeOfDouble else {
             throw ByteReader.Error.eof

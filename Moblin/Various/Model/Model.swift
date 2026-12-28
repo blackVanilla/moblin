@@ -37,6 +37,7 @@ enum ShowingPanel {
     case djiDevices
     case sceneSettings
     case goPro
+    case sonyCameras
     case connectionPriorities
     case autoSceneSwitcher
     case quickButtonSettings
@@ -757,6 +758,7 @@ final class Model: NSObject, ObservableObject {
     var currentDjiDeviceSettings: SettingsDjiDevice?
     var djiDevices: [UUID: DjiDevice] = [:]
     var goProDevices: [UUID: GoProDevice] = [:]
+    var sonyCameraDevices: [UUID: SonyCameraDevice] = [:]
     let autoSceneSwitcher = AutoSceneSwitcherProvider()
     var currentCatPrinterSettings: SettingsCatPrinter?
     var catPrinters: [UUID: CatPrinter] = [:]
@@ -972,6 +974,7 @@ final class Model: NSObject, ObservableObject {
             .obs,
             .djiDevices,
             .goPro,
+            .sonyCameras,
             .connectionPriorities,
             .autoSceneSwitcher,
             .live,
@@ -1318,6 +1321,7 @@ final class Model: NSObject, ObservableObject {
         initMediaPlayers()
         autoStartDjiDevices()
         autoStartGoProDevices()
+        autoStartSonyCameras()
         autoStartCatPrinters()
         autoStartWorkoutDevices()
         autoStartBlackSharkCoolerDevices()

@@ -1373,6 +1373,7 @@ class Database: Codable, ObservableObject {
     var remoteSceneId: UUID?
     @Published var savedWifiNetworks: [SettingsWiFi] = []
     var goPro: SettingsGoPro = .init()
+    var sonyCameras: SettingsSonyCameras = .init()
     var replay: SettingsReplay = .init()
     var portraitVideoOffsetFromTop: Double = 0.0
     var autoSceneSwitchers: SettingsAutoSceneSwitchers = .init()
@@ -1503,6 +1504,7 @@ class Database: Codable, ObservableObject {
         case phoneCoolerDevices
         case remoteSceneId
         case goPro
+        case sonyCameras
         case replay
         case portraitVideoOffsetFromTop
         case autoSceneSwitchers
@@ -1601,6 +1603,7 @@ class Database: Codable, ObservableObject {
         try container.encode(.phoneCoolerDevices, blackSharkCoolerDevices)
         try container.encode(.remoteSceneId, remoteSceneId)
         try container.encode(.goPro, goPro)
+        try container.encode(.sonyCameras, sonyCameras)
         try container.encode(.replay, replay)
         try container.encode(.portraitVideoOffsetFromTop, portraitVideoOffsetFromTop)
         try container.encode(.autoSceneSwitchers, autoSceneSwitchers)
@@ -1756,6 +1759,7 @@ class Database: Codable, ObservableObject {
         )
         remoteSceneId = try? container.decode(UUID?.self, forKey: .remoteSceneId)
         goPro = container.decode(.goPro, SettingsGoPro.self, .init())
+        sonyCameras = container.decode(.sonyCameras, SettingsSonyCameras.self, .init())
         replay = container.decode(.replay, SettingsReplay.self, .init())
         portraitVideoOffsetFromTop = container.decode(.portraitVideoOffsetFromTop, Double.self, 0.0)
         autoSceneSwitchers = container.decode(.autoSceneSwitchers, SettingsAutoSceneSwitchers.self, .init())
@@ -2220,6 +2224,11 @@ private func addMissingQuickButtonsPageThree(database: Database) {
     button = SettingsQuickButton(type: .goPro,
                                  imageOn: "appletvremote.gen1.fill",
                                  imageOff: "appletvremote.gen1",
+                                 page: page)
+    updateQuickButton(database: database, button: button)
+    button = SettingsQuickButton(type: .sonyCameras,
+                                 imageOn: "camera.fill",
+                                 imageOff: "camera",
                                  page: page)
     updateQuickButton(database: database, button: button)
     button = SettingsQuickButton(type: .interactiveChat,
