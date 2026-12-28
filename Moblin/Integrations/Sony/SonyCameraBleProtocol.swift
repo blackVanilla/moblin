@@ -32,6 +32,7 @@ enum SonyCameraTunnelOperation: UInt16 {
 }
 
 enum SonyCameraTunnelGetType: UInt32 {
+    case imageQuality = 4
     case url = 7
     case resolution = 8
     case fps = 9
@@ -133,9 +134,13 @@ struct SonyCameraBitrate: Equatable {
         minimum = try UInt32(reader.readUInt16()) * Self.unit
     }
 
+    func closest(bitrate: UInt32) -> UInt32 {
+        max(min(bitrate, maximum), minimum) / Self.unit * Self.unit
+    }
+
     func pack(bitrate: UInt32) -> Data {
         let writer = ByteWriter()
-        writer.writeUInt16(UInt16(max(min(bitrate, maximum), minimum) / Self.unit))
+        writer.writeUInt16(UInt16(closest(bitrate: bitrate) / Self.unit))
         return writer.data
     }
 }

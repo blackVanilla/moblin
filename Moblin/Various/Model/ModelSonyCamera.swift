@@ -161,7 +161,7 @@ extension Model: SonyCameraDeviceDelegate {
         case .waitingForWifiOff:
             makeToast(
                 title: String(localized: "Turn off WiFi on \(device.name)"),
-                subTitle: String(localized: "The camera only accepts a new URL when its WiFi is off")
+                subTitle: String(localized: "The camera only accepts new settings when its WiFi is off")
             )
         case .waitingForWifiOn:
             makeToast(
@@ -170,8 +170,8 @@ extension Model: SonyCameraDeviceDelegate {
             )
         case .waitingForRemoteShootingOff:
             makeToast(
-                title: String(localized: "Turn off Remote Shooting on \(device.name)"),
-                subTitle: String(localized: "The camera cannot stream when remote shooting is on")
+                title: String(localized: "\(device.name) refuses to stream"),
+                subTitle: String(localized: "Check that Remote Shooting is off on the camera")
             )
         case .streaming:
             makeToast(title: String(localized: "\(device.name) is streaming"))
