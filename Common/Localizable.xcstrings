@@ -178514,12 +178514,12 @@
         }
       }
     },
-    "Moblin writes the URL and stream key to the camera when you start the live stream. The camera only accepts a new URL when its WiFi is off, so Moblin asks you to turn it off and on again when the URL has changed." : {
+    "Moblin writes the URL and stream key to the camera when you start the live stream. The camera only accepts a new URL when its WiFi is off, so Moblin asks you to turn it off and on again when the URL has changed.\n\nThe camera cannot stream when Remote Shooting is on in Cnct./Remote Sht. in its network menu." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin записывает URL и ключ трансляции в камеру при запуске стрима. Камера принимает новый URL, только когда её Wi-Fi выключен, поэтому при смене URL Moblin попросит выключить его и включить снова."
+            "value" : "Moblin записывает URL и ключ трансляции в камеру при запуске стрима. Камера принимает новый URL, только когда её Wi-Fi выключен, поэтому при смене URL Moblin попросит выключить его и включить снова.\n\nКамера не может стримить, пока в её сетевом меню Cnct./Remote Sht. включено Remote Shooting."
           }
         }
       }
@@ -302418,6 +302418,16 @@
         }
       }
     },
+    "The camera cannot stream when remote shooting is on" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Камера не может стримить, пока включена удалённая съёмка"
+          }
+        }
+      }
+    },
     "The camera only accepts a new URL when its WiFi is off" : {
       "localizations" : {
         "ru" : {
@@ -319652,6 +319662,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "關閉聊天室TTS"
+          }
+        }
+      }
+    },
+    "Turn off Remote Shooting on %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выключите удалённую съёмку на %@"
+          }
+        }
+      }
+    },
+    "Turn off Remote Shooting on the camera" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выключите удалённую съёмку на камере"
           }
         }
       }

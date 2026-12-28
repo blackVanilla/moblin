@@ -165,6 +165,11 @@ extension Model: SonyCameraDeviceDelegate {
                 title: String(localized: "Turn on WiFi on \(device.name)"),
                 subTitle: String(localized: "The live stream starts when the camera is connected")
             )
+        case .waitingForRemoteShootingOff:
+            makeToast(
+                title: String(localized: "Turn off Remote Shooting on \(device.name)"),
+                subTitle: String(localized: "The camera cannot stream when remote shooting is on")
+            )
         case .streaming:
             makeToast(title: String(localized: "\(device.name) is streaming"))
         case .pairingFailed:

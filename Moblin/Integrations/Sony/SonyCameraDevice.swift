@@ -7,7 +7,7 @@ private let startStreamingTimeout = 30.0
 private let batteryPollInterval = 30.0
 private let maximumOpenDestinationAttempts = 5
 private let maximumReconnectAttempts = 5
-private let maximumStreamingModeAttempts = 15
+private let silentStreamingModeAttempts = 5
 
 enum SonyCameraDeviceState {
     case idle
@@ -17,6 +17,7 @@ enum SonyCameraDeviceState {
     case configuring
     case waitingForWifiOff
     case waitingForWifiOn
+    case waitingForRemoteShootingOff
     case startingStream
     case streaming
     case stoppingStream
@@ -369,6 +370,7 @@ final class SonyCameraDevice {
             streamingModeEnabled = true
             try await enableStreamingMode(runId: runId)
             try checkIsCurrent(runId)
+            setState(.startingStream)
             try await set(.streaming, Data([sonyCameraOn]))
         }
         startTimer.startSingleShot(timeout: startStreamingTimeout) { [weak self] in
@@ -408,14 +410,16 @@ final class SonyCameraDevice {
                 try await set(.streamingMode, Data([sonyCameraOn]))
                 return
             } catch {
-                let network = try await connection.read(sonyCameraNetworkId).hexString()
-                logger.info("sony-camera: Streaming mode not enabled with network \(network): \(error)")
-                if attempt == maximumStreamingModeAttempts {
+                guard try await isWifiOn() else {
                     throw error
+                }
+                if attempt == silentStreamingModeAttempts {
+                    logger.info("sony-camera: Streaming mode not enabled: \(error)")
+                    setState(.waitingForRemoteShootingOff)
                 }
             }
             attempt += 1
-            try await sleep(runId: runId)
+            try await stayAwakeAndSleep(runId: runId)
         }
     }
 
