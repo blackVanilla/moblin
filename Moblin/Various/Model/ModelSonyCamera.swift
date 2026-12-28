@@ -53,8 +53,12 @@ extension Model {
         guard device.autoRestartStream, device.isStarted else {
             return
         }
-        device.autoRestartStreamTimer.startSingleShot(timeout: 5) { [weak self, weak device] in
-            guard let self, let device, device.autoRestartStream, device.isStarted else {
+        startSonyCameraRestartTimer(device: device, timeout: 5)
+    }
+
+    private func startSonyCameraRestartTimer(device: SettingsSonyCamera, timeout: Double) {
+        device.autoRestartStreamTimer.startSingleShot(timeout: timeout) { [weak self, weak device] in
+            guard let self, let device, device.isStarted else {
                 return
             }
             startSonyCameraLiveStreamInternal(device: device)
@@ -67,22 +71,60 @@ extension Model {
         }
     }
 
-    func isSonyCameraStreamingToThisDevice(device: SettingsSonyCamera) -> Bool {
-        isSonyCameraStreamingToMoblin(
-            url: device.url,
-            addresses: statusOther.ipStatuses.map { $0.ipType.formatAddress($0.ip) }
-                + [personalHotspotLocalAddress],
-            port: database.rtmpServer.port
-        )
+    func sonyCameraDestination(device: SettingsSonyCamera, address: String?) -> SonyCameraDestination? {
+        switch device.urlType {
+        case .server:
+            guard let address = address ?? automaticSonyCameraServerAddress() else {
+                return nil
+            }
+            return serverSonyCameraDestination(device: device, address: address)
+        case .custom:
+            return device.customDestination()
+        }
+    }
+
+    private func serverSonyCameraDestination(
+        device: SettingsSonyCamera,
+        address: String
+    ) -> SonyCameraDestination? {
+        switch device.serverProtocol {
+        case .rtmp:
+            guard let stream = getRtmpStream(id: device.serverRtmpStreamId) else {
+                return nil
+            }
+            return SonyCameraDestination(
+                url: "rtmp://\(address):\(database.rtmpServer.port)\(rtmpServerApp)",
+                streamKey: stream.streamKey
+            )
+        case .srt:
+            guard let stream = getSrtlaStream(id: device.serverSrtStreamId) else {
+                return nil
+            }
+            return SonyCameraDestination(
+                url: "srt://\(address)",
+                port: stream.srtPort ?? database.srtlaServer.srtPort,
+                streamKey: stream.streamId
+            )
+        }
+    }
+
+    private func automaticSonyCameraServerAddress() -> String? {
+        statusOther.ipStatuses
+            .first { $0.interfaceType == .wifi && $0.ipType == .ipv4 }
+            .map { $0.ipType.formatAddress($0.ip) }
     }
 
     private func startSonyCameraLiveStreamInternal(device: SettingsSonyCamera) {
         guard let deviceId = device.bluetoothPeripheralId else {
             return
         }
+        guard let destination = sonyCameraDestination(device: device, address: device.serverAddress) else {
+            startSonyCameraRestartTimer(device: device, timeout: 3)
+            return
+        }
         getSonyCameraDevice(device: device).startLiveStream(
             deviceId: deviceId,
-            settings: device.streamSettings()
+            settings: device.streamSettings(destination: destination)
         )
     }
 
@@ -113,6 +155,16 @@ extension Model: SonyCameraDeviceDelegate {
                 title: String(localized: "Pairing with \(device.name)"),
                 subTitle: String(localized: "Open the Bluetooth pairing screen on the camera")
             )
+        case .waitingForWifiOff:
+            makeToast(
+                title: String(localized: "Turn off WiFi on \(device.name)"),
+                subTitle: String(localized: "The camera only accepts a new URL when its WiFi is off")
+            )
+        case .waitingForWifiOn:
+            makeToast(
+                title: String(localized: "Turn on WiFi on \(device.name)"),
+                subTitle: String(localized: "The live stream starts when the camera is connected")
+            )
         case .streaming:
             makeToast(title: String(localized: "\(device.name) is streaming"))
         case .pairingFailed:
@@ -137,6 +189,10 @@ extension Model: SonyCameraDeviceDelegate {
 
     func sonyCameraDeviceUrl(_ sonyCameraDevice: SonyCameraDevice, url: String) {
         getSonyCameraSettings(sonyCameraDevice)?.url = url
+    }
+
+    func sonyCameraDeviceStreamKeyWritten(_ sonyCameraDevice: SonyCameraDevice, streamKey: String) {
+        getSonyCameraSettings(sonyCameraDevice)?.writtenStreamKey = streamKey
     }
 
     func sonyCameraDeviceBattery(_ sonyCameraDevice: SonyCameraDevice, percentage: Int) {

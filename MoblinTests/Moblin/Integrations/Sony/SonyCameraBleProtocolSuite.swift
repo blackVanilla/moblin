@@ -9,11 +9,11 @@ private struct SettableFpsCase: CustomTestStringConvertible {
     let value: UInt8?
 }
 
-private struct DestinationCase: CustomTestStringConvertible {
+private struct CustomDestinationCase: CustomTestStringConvertible {
     let testDescription: String
     let url: String
-    let port: UInt16
-    let isMoblin: Bool
+    let streamKey: String
+    let destination: SonyCameraDestination?
 }
 
 struct SonyCameraBleProtocolSuite {
@@ -161,44 +161,80 @@ struct SonyCameraBleProtocolSuite {
     }
 
     @Test(arguments: [
-        DestinationCase(
-            testDescription: "Hotspot",
-            url: "rtmp://172.20.10.1/live",
-            port: 1935,
-            isMoblin: true
-        ),
-        DestinationCase(
-            testDescription: "Port",
+        CustomDestinationCase(
+            testDescription: "RTMP",
             url: "rtmp://10.0.0.2:1936/live",
-            port: 1936,
-            isMoblin: true
+            streamKey: "key",
+            destination: .init(url: "rtmp://10.0.0.2:1936/live", streamKey: "key")
         ),
-        DestinationCase(
-            testDescription: "Other port",
-            url: "rtmp://10.0.0.2/live",
-            port: 1936,
-            isMoblin: false
+        CustomDestinationCase(
+            testDescription: "RTMPS",
+            url: "rtmps://a.com/live2",
+            streamKey: "key",
+            destination: .init(url: "rtmps://a.com/live2", streamKey: "key")
         ),
-        DestinationCase(
-            testDescription: "Other host",
-            url: "rtmp://10.0.0.3/live",
-            port: 1935,
-            isMoblin: false
+        CustomDestinationCase(
+            testDescription: "SRT",
+            url: "srt://10.0.0.2:4000",
+            streamKey: "",
+            destination: .init(url: "srt://10.0.0.2", port: 4000, streamKey: "")
         ),
-        DestinationCase(
-            testDescription: "Other app",
-            url: "rtmp://10.0.0.2/app",
-            port: 1935,
-            isMoblin: false
+        CustomDestinationCase(
+            testDescription: "SRT with stream id in URL",
+            url: "srt://10.0.0.2:4000?streamid=1234",
+            streamKey: "",
+            destination: .init(url: "srt://10.0.0.2", port: 4000, streamKey: "1234")
         ),
-        DestinationCase(testDescription: "SRT", url: "srt://10.0.0.2:1935/live", port: 1935, isMoblin: false),
-        DestinationCase(testDescription: "Empty", url: "", port: 1935, isMoblin: false),
+        CustomDestinationCase(
+            testDescription: "SRT with stream key",
+            url: "srt://10.0.0.2:4000?streamid=1234",
+            streamKey: "key",
+            destination: .init(url: "srt://10.0.0.2", port: 4000, streamKey: "key")
+        ),
+        CustomDestinationCase(
+            testDescription: "SRT without port",
+            url: "srt://10.0.0.2",
+            streamKey: "",
+            destination: nil
+        ),
+        CustomDestinationCase(
+            testDescription: "Too big SRT port",
+            url: "srt://10.0.0.2:70000",
+            streamKey: "",
+            destination: nil
+        ),
+        CustomDestinationCase(
+            testDescription: "Other",
+            url: "https://a.com",
+            streamKey: "",
+            destination: nil
+        ),
+        CustomDestinationCase(testDescription: "No host", url: "rtmp://", streamKey: "", destination: nil),
+        CustomDestinationCase(testDescription: "Empty", url: "", streamKey: "", destination: nil),
     ])
-    private func destination(testCase: DestinationCase) {
-        #expect(isSonyCameraStreamingToMoblin(
-            url: testCase.url,
-            addresses: ["10.0.0.2", "172.20.10.1"],
-            port: testCase.port
-        ) == testCase.isMoblin)
+    private func customDestination(testCase: CustomDestinationCase) {
+        #expect(SonyCameraDestination(customUrl: testCase.url, streamKey: testCase.streamKey)
+            == testCase.destination)
+    }
+
+    @Test(arguments: [("020fa0ffff0000", 4000), ("010000ffff0000", nil)] as [(String, UInt16?)])
+    func parsePort(hexString: String, expected: UInt16?) throws {
+        #expect(try parseSonyCameraPort(body: Data(hexString: hexString)) == expected)
+    }
+
+    @Test
+    func packPort() {
+        #expect(packSonyCameraPort(4000).hexString() == "010fa0")
+    }
+
+    @Test(arguments: [
+        ("0400000201", false),
+        ("0900000202046e756c6c", true),
+        ("0400", nil),
+        ("", nil),
+    ] as [(String, Bool?)])
+    func wifiOn(hexString: String, expected: Bool?) throws {
+        let data = try Data(hexString: hexString)
+        #expect(parseSonyCameraIsWifiOn(data: data) == expected)
     }
 }

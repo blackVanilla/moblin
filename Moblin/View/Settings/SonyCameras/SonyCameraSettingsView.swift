@@ -12,6 +12,10 @@ func formatSonyCameraState(_ state: SonyCameraDeviceState?) -> String {
         String(localized: "Pairing failed")
     case .configuring:
         String(localized: "Configuring")
+    case .waitingForWifiOff:
+        String(localized: "Turn off WiFi on the camera")
+    case .waitingForWifiOn:
+        String(localized: "Turn on WiFi on the camera")
     case .startingStream:
         String(localized: "Starting stream")
     case .streaming:
@@ -70,6 +74,7 @@ struct SonyCameraSelectDeviceSettingsView: View {
                     device.bluetoothPeripheralId = discoveredDevice.peripheral.identifier
                     device.bluetoothPeripheralName = discoveredDevice.name
                     device.url = ""
+                    device.writtenStreamKey = nil
                 }
             } label: {
                 GrayTextView(text: device.bluetoothPeripheralName ?? String(localized: "Select device"))
@@ -84,15 +89,11 @@ struct SonyCameraSelectDeviceSettingsView: View {
 private struct SonyCameraConnectionSettingsView: View {
     let model: Model
     @ObservedObject var device: SettingsSonyCamera
-    @ObservedObject var status: StatusOther
 
     var body: some View {
         Section {
             if !device.url.isEmpty {
                 TextItemLocalizedView(name: "URL", value: device.url)
-                if !model.isSonyCameraStreamingToThisDevice(device: device) {
-                    Text("⚠️ The camera streams to another destination than Moblin's RTMP server.")
-                }
             }
             if let batteryPercentage = device.batteryPercentage {
                 TextItemLocalizedView(name: "Battery", value: "\(batteryPercentage)%")
@@ -109,18 +110,76 @@ private struct SonyCameraConnectionSettingsView: View {
     }
 }
 
-private struct SonyCameraRtmpSettingsView: View {
-    @EnvironmentObject var model: Model
+private struct SonyCameraServerAddressView: View {
+    let model: Model
     @ObservedObject var device: SettingsSonyCamera
     @ObservedObject var status: StatusOther
-    @ObservedObject var rtmpServer: SettingsRtmpServer
 
-    private func formatUrl(address: String) -> String {
-        "rtmp://\(address):\(rtmpServer.port)\(rtmpServerApp)"
+    private func addresses() -> [(address: String, image: String)] {
+        var addresses = status.ipStatuses.filter { $0.ipType == .ipv4 }.map {
+            (address: $0.ipType.formatAddress($0.ip), image: urlImage(interfaceType: $0.interfaceType))
+        }
+        addresses.append((address: personalHotspotLocalAddress, image: "personalhotspot"))
+        if let serverAddress = device.serverAddress,
+           !addresses.contains(where: { $0.address == serverAddress })
+        {
+            addresses.insert((address: serverAddress, image: "questionmark"), at: 0)
+        }
+        return addresses
+    }
+
+    private func formatUrl(address: String?) -> String {
+        guard let destination = model.sonyCameraDestination(device: device, address: address) else {
+            return ""
+        }
+        if let port = destination.port {
+            return "\(destination.url):\(port)"
+        } else {
+            return destination.url
+        }
     }
 
     var body: some View {
-        Section {
+        Picker("URL", selection: $device.serverAddress) {
+            Section("Auto IP address") {
+                HStack {
+                    Image(systemName: "wifi")
+                    Text(formatUrl(address: nil))
+                }
+                .tag(nil as String?)
+            }
+            Section("Fixed IP address") {
+                ForEach(addresses(), id: \.address) { item in
+                    HStack {
+                        Image(systemName: item.image)
+                        Text(formatUrl(address: item.address))
+                    }
+                    .tag(item.address as String?)
+                }
+            }
+        }
+        .disabled(device.isStarted)
+        if device.serverAddress == nil, !status.isConnectedToIpv4WiFi() {
+            Text("⚠️ Not connected to an IPv4 WiFi network.")
+        }
+    }
+}
+
+private struct SonyCameraServerSettingsView: View {
+    let model: Model
+    @ObservedObject var device: SettingsSonyCamera
+    @ObservedObject var rtmpServer: SettingsRtmpServer
+    @ObservedObject var srtlaServer: SettingsSrtlaServer
+
+    var body: some View {
+        Picker("Protocol", selection: $device.serverProtocol) {
+            ForEach(SettingsSonyCameraProtocol.allCases, id: \.self) {
+                Text($0.rawValue)
+            }
+        }
+        .disabled(device.isStarted)
+        switch device.serverProtocol {
+        case .rtmp:
             if rtmpServer.streams.isEmpty {
                 Text("No RTMP server streams exists")
             } else {
@@ -131,38 +190,128 @@ private struct SonyCameraRtmpSettingsView: View {
                     }
                 }
                 .disabled(device.isStarted)
-                UrlsView(status: status, showIPv6: false) {
-                    formatUrl(address: $0)
-                }
-                if let stream = model.getRtmpStream(id: device.serverRtmpStreamId) {
-                    HStack {
-                        Text("Stream key")
-                        Spacer()
-                        GrayTextView(text: stream.streamKey)
-                        CopyToClipboardButtonView(text: stream.streamKey)
-                    }
-                }
+                SonyCameraServerAddressView(model: model, device: device, status: model.statusOther)
                 if !rtmpServer.enabled {
                     Text("⚠️ The RTMP server is not enabled")
                 }
             }
+        case .srt:
+            if srtlaServer.streams.isEmpty {
+                Text("No SRT(LA) server streams exists")
+            } else {
+                Picker("Stream", selection: $device.serverSrtStreamId) {
+                    ForEach(srtlaServer.streams) { stream in
+                        Text(stream.name)
+                            .tag(stream.id)
+                    }
+                }
+                .disabled(device.isStarted)
+                SonyCameraServerAddressView(model: model, device: device, status: model.statusOther)
+                if !srtlaServer.enabled {
+                    Text("⚠️ The SRT(LA) server is not enabled")
+                }
+            }
+        }
+    }
+}
+
+private struct SonyCameraCustomSettingsView: View {
+    @ObservedObject var device: SettingsSonyCamera
+
+    private func changeUrl(value: String) -> String? {
+        guard SonyCameraDestination(customUrl: value, streamKey: "") == nil else {
+            return nil
+        }
+        return String(localized: "Malformed URL")
+    }
+
+    var body: some View {
+        TextEditNavigationView(
+            title: String(localized: "URL"),
+            value: device.customUrl,
+            onChange: changeUrl,
+            onSubmit: {
+                device.customUrl = $0
+            },
+            footers: [
+                String(localized: "For example rtmp://1.2.3.4:1935/live or srt://1.2.3.4:4000."),
+            ]
+        )
+        .disabled(device.isStarted)
+        TextEditNavigationView(
+            title: String(localized: "Stream key"),
+            value: device.customStreamKey,
+            onSubmit: {
+                device.customStreamKey = $0
+            },
+            sensitive: true
+        )
+        .disabled(device.isStarted)
+        if device.customUrl.isEmpty {
+            Text("⚠️ Enter the URL the camera should stream to.")
+        }
+    }
+}
+
+private struct SonyCameraDestinationSettingsView: View {
+    let model: Model
+    @ObservedObject var device: SettingsSonyCamera
+    @ObservedObject var rtmpServer: SettingsRtmpServer
+    @ObservedObject var srtlaServer: SettingsSrtlaServer
+
+    private func selectExistingStreams() {
+        if let stream = rtmpServer.streams.first,
+           !rtmpServer.streams.contains(where: { $0.id == device.serverRtmpStreamId })
+        {
+            device.serverRtmpStreamId = stream.id
+        }
+        if let stream = srtlaServer.streams.first,
+           !srtlaServer.streams.contains(where: { $0.id == device.serverSrtStreamId })
+        {
+            device.serverSrtStreamId = stream.id
+        }
+    }
+
+    var body: some View {
+        Section {
+            Picker("Type", selection: $device.urlType) {
+                ForEach(SettingsDjiDeviceUrlType.allCases, id: \.self) {
+                    Text($0.toString())
+                }
+            }
+            .disabled(device.isStarted)
+            switch device.urlType {
+            case .server:
+                SonyCameraServerSettingsView(
+                    model: model,
+                    device: device,
+                    rtmpServer: rtmpServer,
+                    srtlaServer: srtlaServer
+                )
+            case .custom:
+                SonyCameraCustomSettingsView(device: device)
+            }
         } header: {
-            Text("RTMP")
+            Text("Destination")
         } footer: {
             Text("""
-            Moblin cannot change the URL and stream key in the camera. Enter them once in Sony's \
-            Creators' App, and connect the camera to the same WiFi as this device.
+            Moblin writes the URL and stream key to the camera when you start the live stream. The camera \
+            only accepts a new URL when its WiFi is off, so Moblin asks you to turn it off and on again when \
+            the URL has changed.
             """)
         }
         .onAppear {
-            if let stream = rtmpServer.streams.first,
-               !rtmpServer.streams.contains(where: { $0.id == device.serverRtmpStreamId })
-            {
-                device.serverRtmpStreamId = stream.id
-            }
+            selectExistingStreams()
         }
-        ShortcutSectionView {
-            RtmpServerSettingsView(rtmpServer: rtmpServer)
+        if device.urlType == .server {
+            ShortcutSectionView {
+                switch device.serverProtocol {
+                case .rtmp:
+                    RtmpServerSettingsView(rtmpServer: rtmpServer)
+                case .srt:
+                    SrtlaServerSettingsView(srtlaServer: srtlaServer)
+                }
+            }
         }
     }
 }
@@ -237,11 +386,12 @@ struct SonyCameraSettingsView: View {
                 NameEditView(name: $device.name, existingNames: sonyCameras.devices)
             }
             SonyCameraSelectDeviceSettingsView(device: device)
-            SonyCameraConnectionSettingsView(model: model, device: device, status: model.statusOther)
-            SonyCameraRtmpSettingsView(
+            SonyCameraConnectionSettingsView(model: model, device: device)
+            SonyCameraDestinationSettingsView(
+                model: model,
                 device: device,
-                status: model.statusOther,
-                rtmpServer: model.database.rtmpServer
+                rtmpServer: model.database.rtmpServer,
+                srtlaServer: model.database.srtlaServer
             )
             SonyCameraStreamSettingsView(device: device)
             Section {

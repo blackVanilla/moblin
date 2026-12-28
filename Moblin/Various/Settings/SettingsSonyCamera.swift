@@ -1,5 +1,14 @@
 import Foundation
 
+enum SettingsSonyCameraProtocol: String, CaseIterable, Codable {
+    case rtmp = "RTMP"
+    case srt = "SRT"
+
+    init(from decoder: any Decoder) throws {
+        self = try Self(rawValue: decoder.singleValueContainer().decode(RawValue.self)) ?? .rtmp
+    }
+}
+
 enum SettingsSonyCameraResolution: String, CaseIterable, Codable {
     case r2160p = "2160p"
     case r1440p = "1440p"
@@ -72,7 +81,14 @@ class SettingsSonyCamera: Codable, Identifiable, ObservableObject, Named {
     @Published var name: String = baseName
     @Published var bluetoothPeripheralName: String?
     @Published var bluetoothPeripheralId: UUID?
+    @Published var urlType: SettingsDjiDeviceUrlType = .server
+    @Published var serverProtocol: SettingsSonyCameraProtocol = .rtmp
     @Published var serverRtmpStreamId: UUID = .init()
+    @Published var serverSrtStreamId: UUID = .init()
+    @Published var serverAddress: String?
+    @Published var customUrl: String = ""
+    @Published var customStreamKey: String = ""
+    @Published var writtenStreamKey: String?
     @Published var resolution: SettingsSonyCameraResolution = .r1080p
     @Published var fps: SettingsSonyCameraFps = .low
     @Published var bitrate: UInt32 = 6_000_000
@@ -90,7 +106,14 @@ class SettingsSonyCamera: Codable, Identifiable, ObservableObject, Named {
         case name
         case bluetoothPeripheralName
         case bluetoothPeripheralId
+        case urlType
+        case serverProtocol
         case serverRtmpStreamId
+        case serverSrtStreamId
+        case serverAddress
+        case customUrl
+        case customStreamKey
+        case writtenStreamKey
         case resolution
         case fps
         case bitrate
@@ -105,7 +128,14 @@ class SettingsSonyCamera: Codable, Identifiable, ObservableObject, Named {
         try container.encode(.name, name)
         try container.encode(.bluetoothPeripheralName, bluetoothPeripheralName)
         try container.encode(.bluetoothPeripheralId, bluetoothPeripheralId)
+        try container.encode(.urlType, urlType)
+        try container.encode(.serverProtocol, serverProtocol)
         try container.encode(.serverRtmpStreamId, serverRtmpStreamId)
+        try container.encode(.serverSrtStreamId, serverSrtStreamId)
+        try container.encode(.serverAddress, serverAddress)
+        try container.encode(.customUrl, customUrl)
+        try container.encode(.customStreamKey, customStreamKey)
+        try container.encode(.writtenStreamKey, writtenStreamKey)
         try container.encode(.resolution, resolution)
         try container.encode(.fps, fps)
         try container.encode(.bitrate, bitrate)
@@ -120,7 +150,14 @@ class SettingsSonyCamera: Codable, Identifiable, ObservableObject, Named {
         name = container.decode(.name, String.self, Self.baseName)
         bluetoothPeripheralName = try? container.decode(String.self, forKey: .bluetoothPeripheralName)
         bluetoothPeripheralId = try? container.decode(UUID.self, forKey: .bluetoothPeripheralId)
+        urlType = container.decode(.urlType, SettingsDjiDeviceUrlType.self, .server)
+        serverProtocol = container.decode(.serverProtocol, SettingsSonyCameraProtocol.self, .rtmp)
         serverRtmpStreamId = container.decode(.serverRtmpStreamId, UUID.self, .init())
+        serverSrtStreamId = container.decode(.serverSrtStreamId, UUID.self, .init())
+        serverAddress = container.decode(.serverAddress, String?.self, nil)
+        customUrl = container.decode(.customUrl, String.self, "")
+        customStreamKey = container.decode(.customStreamKey, String.self, "")
+        writtenStreamKey = container.decode(.writtenStreamKey, String?.self, nil)
         resolution = container.decode(.resolution, SettingsSonyCameraResolution.self, .r1080p)
         fps = container.decode(.fps, SettingsSonyCameraFps.self, .low)
         bitrate = container.decode(.bitrate, UInt32.self, 6_000_000)
@@ -130,11 +167,29 @@ class SettingsSonyCamera: Codable, Identifiable, ObservableObject, Named {
     }
 
     func canStartLive() -> Bool {
-        bluetoothPeripheralId != nil
+        guard bluetoothPeripheralId != nil else {
+            return false
+        }
+        switch urlType {
+        case .server:
+            return true
+        case .custom:
+            return customDestination() != nil
+        }
     }
 
-    func streamSettings() -> SonyCameraStreamSettings {
-        .init(resolution: resolution, fps: fps, bitrate: bitrate)
+    func customDestination() -> SonyCameraDestination? {
+        SonyCameraDestination(customUrl: customUrl, streamKey: customStreamKey)
+    }
+
+    func streamSettings(destination: SonyCameraDestination) -> SonyCameraStreamSettings {
+        .init(
+            resolution: resolution,
+            fps: fps,
+            bitrate: bitrate,
+            destination: destination,
+            writtenStreamKey: writtenStreamKey
+        )
     }
 }
 

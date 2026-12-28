@@ -3,6 +3,8 @@ import Foundation
 import Testing
 
 struct SettingsSonyCameraSuite {
+    private let destination = SonyCameraDestination(url: "rtmp://10.0.0.2/live", streamKey: "key")
+
     @Test
     func encodeAndDecode() throws {
         let device = SettingsSonyCamera()
@@ -15,6 +17,12 @@ struct SettingsSonyCameraSuite {
         device.autoRestartStream = true
         device.isStarted = true
         device.url = "rtmp://172.20.10.1/live"
+        device.urlType = .custom
+        device.serverProtocol = .srt
+        device.serverAddress = "172.20.10.1"
+        device.customUrl = "srt://10.0.0.2:4000"
+        device.customStreamKey = "1234"
+        device.writtenStreamKey = "5678"
         let decoded = try JSONDecoder().decode(
             SettingsSonyCamera.self,
             from: JSONEncoder().encode(device)
@@ -24,7 +32,19 @@ struct SettingsSonyCameraSuite {
         #expect(decoded.bluetoothPeripheralName == device.bluetoothPeripheralName)
         #expect(decoded.bluetoothPeripheralId == device.bluetoothPeripheralId)
         #expect(decoded.serverRtmpStreamId == device.serverRtmpStreamId)
-        #expect(decoded.streamSettings() == device.streamSettings())
+        #expect(decoded.serverSrtStreamId == device.serverSrtStreamId)
+        #expect(decoded.urlType == .custom)
+        #expect(decoded.serverProtocol == .srt)
+        #expect(decoded.serverAddress == "172.20.10.1")
+        #expect(decoded.customUrl == "srt://10.0.0.2:4000")
+        #expect(decoded.customStreamKey == "1234")
+        #expect(decoded.streamSettings(destination: destination) == SonyCameraStreamSettings(
+            resolution: .r2160p,
+            fps: .high,
+            bitrate: 20_000_000,
+            destination: destination,
+            writtenStreamKey: "5678"
+        ))
         #expect(decoded.autoRestartStream)
         #expect(decoded.isStarted)
         #expect(decoded.url == device.url)
@@ -34,10 +54,24 @@ struct SettingsSonyCameraSuite {
     func decodeUnknownValuesAsDefaults() throws {
         let decoded = try JSONDecoder().decode(
             SettingsSonyCamera.self,
-            from: Data(#"{"resolution": "8K", "fps": "Highest"}"#.utf8)
+            from: Data(#"{"resolution": "8K", "fps": "Highest", "serverProtocol": "WHIP"}"#.utf8)
         )
-        #expect(decoded.streamSettings() == SonyCameraStreamSettings())
+        #expect(decoded.streamSettings(destination: destination) == SonyCameraStreamSettings(
+            destination: destination
+        ))
+        #expect(decoded.serverProtocol == .rtmp)
+        #expect(decoded.urlType == .server)
         #expect(!decoded.canStartLive())
+    }
+
+    @Test(arguments: [(.server, "", true), (.custom, "", false), (.custom, "rtmp://10.0.0.2/live", true)]
+        as [(SettingsDjiDeviceUrlType, String, Bool)])
+    func canStartLive(urlType: SettingsDjiDeviceUrlType, customUrl: String, expected: Bool) {
+        let device = SettingsSonyCamera()
+        device.bluetoothPeripheralId = UUID()
+        device.urlType = urlType
+        device.customUrl = customUrl
+        #expect(device.canStartLive() == expected)
     }
 
     @Test
