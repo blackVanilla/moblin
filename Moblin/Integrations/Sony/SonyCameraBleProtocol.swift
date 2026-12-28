@@ -37,6 +37,7 @@ enum SonyCameraTunnelGetType: UInt32 {
     case fps = 9
     case bitrate = 10
     case port = 14
+    case latency = 15
 }
 
 enum SonyCameraTunnelSetType: UInt32 {
@@ -48,6 +49,7 @@ enum SonyCameraTunnelSetType: UInt32 {
     case url = 7
     case streamKey = 8
     case port = 9
+    case latency = 10
     case streamingMode = 0x11
     case streaming = 0x12
 }
@@ -141,15 +143,17 @@ struct SonyCameraBitrate: Equatable {
 struct SonyCameraDestination: Equatable {
     let url: String
     let port: UInt16?
+    let latency: UInt16?
     let streamKey: String
 
-    init(url: String, port: UInt16? = nil, streamKey: String) {
+    init(url: String, port: UInt16? = nil, latency: UInt16? = nil, streamKey: String) {
         self.url = url
         self.port = port
+        self.latency = latency
         self.streamKey = streamKey
     }
 
-    init?(customUrl: String, streamKey: String) {
+    init?(customUrl: String, latency: UInt16, streamKey: String) {
         guard var components = URLComponents(string: customUrl), components.host?.isEmpty == false else {
             return nil
         }
@@ -166,11 +170,39 @@ struct SonyCameraDestination: Equatable {
             guard let url = components.string else {
                 return nil
             }
-            self.init(url: url, port: port, streamKey: streamKey.isEmpty ? streamId ?? "" : streamKey)
+            self.init(
+                url: url,
+                port: port,
+                latency: latency,
+                streamKey: streamKey.isEmpty ? streamId ?? "" : streamKey
+            )
         default:
             return nil
         }
     }
+}
+
+struct SonyCameraLatency: Equatable {
+    let current: UInt16
+    let maximum: UInt16
+    let minimum: UInt16
+
+    init(body: Data) throws {
+        let reader = ByteReader(data: body)
+        current = try reader.readUInt16()
+        maximum = try reader.readUInt16()
+        minimum = try reader.readUInt16()
+    }
+
+    func closest(latency: UInt16) -> UInt16 {
+        max(min(latency, maximum), minimum)
+    }
+}
+
+func packSonyCameraLatency(_ latency: UInt16) -> Data {
+    let writer = ByteWriter()
+    writer.writeUInt16(latency)
+    return writer.data
 }
 
 func parseSonyCameraPort(body: Data) throws -> UInt16? {
@@ -238,6 +270,10 @@ struct SonyCameraStatus: Equatable {
             offset = end
         }
     }
+}
+
+func isSonyCameraStreamErrorFatal(body: Data) -> Bool {
+    body.first == 1
 }
 
 func parseSonyCameraBatteryPercentage(data: Data) -> Int? {

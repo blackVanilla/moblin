@@ -12,8 +12,6 @@ func formatSonyCameraState(_ state: SonyCameraDeviceState?) -> String {
         String(localized: "Pairing failed")
     case .configuring:
         String(localized: "Configuring")
-    case .waitingForWifiOff:
-        String(localized: "Turn off WiFi on the camera")
     case .waitingForWifiOn:
         String(localized: "Turn on WiFi on the camera")
     case .waitingForRemoteShootingOff:
@@ -233,7 +231,7 @@ private struct SonyCameraCustomSettingsView: View {
     @ObservedObject var device: SettingsSonyCamera
 
     private func changeUrl(value: String) -> String? {
-        guard SonyCameraDestination(customUrl: value, streamKey: "") == nil else {
+        guard SonyCameraDestination(customUrl: value, latency: 0, streamKey: "") == nil else {
             return nil
         }
         return String(localized: "Malformed URL")
@@ -264,6 +262,35 @@ private struct SonyCameraCustomSettingsView: View {
         if device.customUrl.isEmpty {
             Text("⚠️ Enter the URL the camera should stream to.")
         }
+    }
+}
+
+private struct SonyCameraSrtLatencyView: View {
+    @ObservedObject var device: SettingsSonyCamera
+
+    private func changeLatency(value: String) -> String? {
+        guard let latency = UInt16(value), (20 ... 1000).contains(latency) else {
+            return String(localized: "SRT latency out of range")
+        }
+        return nil
+    }
+
+    var body: some View {
+        TextEditNavigationView(
+            title: String(localized: "Latency"),
+            value: String(device.srtLatency),
+            onChange: changeLatency,
+            onSubmit: {
+                guard let latency = UInt16($0) else {
+                    return
+                }
+                device.srtLatency = latency
+            },
+            footers: [String(localized: "20 to 1000 milliseconds. 1000 ms by default.")],
+            keyboardType: .numbersAndPunctuation,
+            valueFormat: { "\($0) ms" }
+        )
+        .disabled(device.isStarted)
     }
 }
 
@@ -305,13 +332,14 @@ private struct SonyCameraDestinationSettingsView: View {
             case .custom:
                 SonyCameraCustomSettingsView(device: device)
             }
+            if device.isSrt() {
+                SonyCameraSrtLatencyView(device: device)
+            }
         } header: {
             Text("Destination")
         } footer: {
             Text("""
-            Moblin writes the URL and stream key to the camera when you start the live stream. The camera \
-            only accepts a new URL when its WiFi is off, so Moblin asks you to turn it off and on again when \
-            the URL has changed.
+            Moblin writes the URL and stream key to the camera when you start the live stream.
 
             The camera cannot stream when Remote Shooting is on in Cnct./Remote Sht. in its network menu.
             """)
@@ -356,6 +384,7 @@ private struct SonyCameraStreamSettingsView: View {
             }
             .disabled(device.isStarted)
             Toggle("Auto-restart live stream when broken", isOn: $device.autoRestartStream)
+            Toggle("Turn off streaming mode in the camera when stopping", isOn: $device.turnOffStreamingMode)
         } header: {
             Text("Settings")
         } footer: {

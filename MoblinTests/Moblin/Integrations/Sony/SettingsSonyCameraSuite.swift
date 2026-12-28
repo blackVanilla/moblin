@@ -15,6 +15,7 @@ struct SettingsSonyCameraSuite {
         device.fps = .high
         device.bitrate = 20_000_000
         device.autoRestartStream = true
+        device.turnOffStreamingMode = false
         device.isStarted = true
         device.url = "rtmp://172.20.10.1/live"
         device.urlType = .custom
@@ -22,6 +23,7 @@ struct SettingsSonyCameraSuite {
         device.serverAddress = "172.20.10.1"
         device.customUrl = "srt://10.0.0.2:4000"
         device.customStreamKey = "1234"
+        device.srtLatency = 500
         device.writtenStreamKey = "5678"
         let decoded = try JSONDecoder().decode(
             SettingsSonyCamera.self,
@@ -38,12 +40,15 @@ struct SettingsSonyCameraSuite {
         #expect(decoded.serverAddress == "172.20.10.1")
         #expect(decoded.customUrl == "srt://10.0.0.2:4000")
         #expect(decoded.customStreamKey == "1234")
+        #expect(decoded.srtLatency == 500)
+        #expect(decoded.isSrt())
         #expect(decoded.streamSettings(destination: destination) == SonyCameraStreamSettings(
             resolution: .r2160p,
             fps: .high,
             bitrate: 20_000_000,
             destination: destination,
-            writtenStreamKey: "5678"
+            writtenStreamKey: "5678",
+            turnOffStreamingMode: false
         ))
         #expect(decoded.autoRestartStream)
         #expect(decoded.isStarted)
@@ -60,6 +65,8 @@ struct SettingsSonyCameraSuite {
             destination: destination
         ))
         #expect(decoded.serverProtocol == .rtmp)
+        #expect(decoded.srtLatency == 1000)
+        #expect(!decoded.isSrt())
         #expect(decoded.urlType == .server)
         #expect(!decoded.canStartLive())
     }

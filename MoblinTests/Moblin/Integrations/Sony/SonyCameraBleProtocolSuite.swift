@@ -60,6 +60,12 @@ struct SonyCameraBleProtocolSuite {
         ))
     }
 
+    @Test(arguments: [("0101000000", true), ("0200000000", false), ("0000000000", false), ("", false)])
+    func streamErrorFatal(hexString: String, expected: Bool) throws {
+        let body = try Data(hexString: hexString)
+        #expect(isSonyCameraStreamErrorFatal(body: body) == expected)
+    }
+
     @Test(arguments: [
         "",
         "0c0001",
@@ -177,19 +183,19 @@ struct SonyCameraBleProtocolSuite {
             testDescription: "SRT",
             url: "srt://10.0.0.2:4000",
             streamKey: "",
-            destination: .init(url: "srt://10.0.0.2", port: 4000, streamKey: "")
+            destination: .init(url: "srt://10.0.0.2", port: 4000, latency: 500, streamKey: "")
         ),
         CustomDestinationCase(
             testDescription: "SRT with stream id in URL",
             url: "srt://10.0.0.2:4000?streamid=1234",
             streamKey: "",
-            destination: .init(url: "srt://10.0.0.2", port: 4000, streamKey: "1234")
+            destination: .init(url: "srt://10.0.0.2", port: 4000, latency: 500, streamKey: "1234")
         ),
         CustomDestinationCase(
             testDescription: "SRT with stream key",
             url: "srt://10.0.0.2:4000?streamid=1234",
             streamKey: "key",
-            destination: .init(url: "srt://10.0.0.2", port: 4000, streamKey: "key")
+            destination: .init(url: "srt://10.0.0.2", port: 4000, latency: 500, streamKey: "key")
         ),
         CustomDestinationCase(
             testDescription: "SRT without port",
@@ -213,13 +219,25 @@ struct SonyCameraBleProtocolSuite {
         CustomDestinationCase(testDescription: "Empty", url: "", streamKey: "", destination: nil),
     ])
     private func customDestination(testCase: CustomDestinationCase) {
-        #expect(SonyCameraDestination(customUrl: testCase.url, streamKey: testCase.streamKey)
+        #expect(SonyCameraDestination(customUrl: testCase.url, latency: 500, streamKey: testCase.streamKey)
             == testCase.destination)
     }
 
     @Test(arguments: [("020fa0ffff0000", 4000), ("010000ffff0000", nil)] as [(String, UInt16?)])
     func parsePort(hexString: String, expected: UInt16?) throws {
         #expect(try parseSonyCameraPort(body: Data(hexString: hexString)) == expected)
+    }
+
+    @Test(arguments: [(1000, 1000), (2000, 1000), (0, 20), (120, 120)] as [(UInt16, UInt16)])
+    func closestLatency(latency: UInt16, expected: UInt16) throws {
+        let cameraLatency = try SonyCameraLatency(body: Data(hexString: "00c803e80014"))
+        #expect(cameraLatency.current == 200)
+        #expect(cameraLatency.closest(latency: latency) == expected)
+    }
+
+    @Test
+    func packLatency() {
+        #expect(packSonyCameraLatency(1000).hexString() == "03e8")
     }
 
     @Test
