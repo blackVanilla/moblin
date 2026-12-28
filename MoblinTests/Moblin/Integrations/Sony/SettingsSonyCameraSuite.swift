@@ -81,6 +81,20 @@ struct SettingsSonyCameraSuite {
         #expect(device.canStartLive() == expected)
     }
 
+    @Test(arguments: [(.server, .rtmp, true), (.server, .srt, false), (.custom, .rtmp, false)]
+        as [(SettingsDjiDeviceUrlType, SettingsSonyCameraProtocol, Bool)])
+    func isStreamingToRtmpServerStream(
+        urlType: SettingsDjiDeviceUrlType,
+        serverProtocol: SettingsSonyCameraProtocol,
+        expected: Bool
+    ) {
+        let device = SettingsSonyCamera()
+        device.urlType = urlType
+        device.serverProtocol = serverProtocol
+        #expect(device.isStreamingTo(rtmpServerStreamId: device.serverRtmpStreamId) == expected)
+        #expect(!device.isStreamingTo(rtmpServerStreamId: UUID()))
+    }
+
     @Test
     func encodeAndDecodeCameras() throws {
         let cameras = SettingsSonyCameras()

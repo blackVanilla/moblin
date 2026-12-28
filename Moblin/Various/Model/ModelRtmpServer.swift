@@ -78,7 +78,7 @@ extension Model {
             }
             restartGoProLiveStreamIfNeededAfterDelay(device: device)
         }
-        for device in database.sonyCameras.devices where device.serverRtmpStreamId == stream.id {
+        for device in database.sonyCameras.devices where device.isStreamingTo(rtmpServerStreamId: stream.id) {
             restartSonyCameraLiveStreamIfNeededAfterDelay(device: device)
         }
     }

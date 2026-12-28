@@ -66,7 +66,9 @@ extension Model {
     }
 
     func markSonyCameraIsStreamingIfNeeded(rtmpServerStreamId: UUID) {
-        for device in database.sonyCameras.devices where device.serverRtmpStreamId == rtmpServerStreamId {
+        for device in database.sonyCameras.devices
+            where device.isStreamingTo(rtmpServerStreamId: rtmpServerStreamId)
+        {
             device.autoRestartStreamTimer.stop()
         }
     }
