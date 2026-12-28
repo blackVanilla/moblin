@@ -4,6 +4,7 @@ import Foundation
 nonisolated(unsafe) let sonyCameraControlServiceId = CBUUID(string: "8000CC00-CC00-FFFF-FFFF-FFFFFFFFFFFF")
 nonisolated(unsafe) let sonyCameraPairingServiceId = CBUUID(string: "8000EE00-EE00-FFFF-FFFF-FFFFFFFFFFFF")
 nonisolated(unsafe) let sonyCameraTunnelServiceId = CBUUID(string: "8000BB00-BB00-FFFF-FFFF-FFFFFFFFFFFF")
+nonisolated(unsafe) let sonyCameraControlId = CBUUID(string: "CC02")
 nonisolated(unsafe) let sonyCameraStatusId = CBUUID(string: "CC09")
 nonisolated(unsafe) let sonyCameraBatteryId = CBUUID(string: "CC10")
 nonisolated(unsafe) let sonyCameraNetworkId = CBUUID(string: "CCA1")
@@ -16,6 +17,7 @@ nonisolated(unsafe) let sonyCameraTunnelSetResponseId = CBUUID(string: "BB04")
 nonisolated(unsafe) let sonyCameraTunnelNotificationId = CBUUID(string: "BB08")
 nonisolated(unsafe) let sonyCameraTunnelSessionId = CBUUID(string: "BB21")
 
+let sonyCameraStayAwakeCommand = Data([0x03, 0x08, 0x10, 0x00])
 let sonyCameraPairingCommand = Data([0x06, 0x08, 0x01, 0x00, 0x00, 0x00, 0x00])
 let sonyCameraTunnelClientName = Data("CAApp".utf8)
 let sonyCameraCustomImageQuality: UInt8 = 4
@@ -185,12 +187,28 @@ func packSonyCameraPort(_ port: UInt16) -> Data {
     return writer.data
 }
 
-func parseSonyCameraIsWifiOn(data: Data) -> Bool? {
-    let data = Data(data)
-    guard data.count >= 5, data[0] == data.count - 1 else {
-        return nil
+struct SonyCameraNetwork: Equatable {
+    let isOn: Bool
+    let ssid: String?
+
+    init(isOn: Bool, ssid: String?) {
+        self.isOn = isOn
+        self.ssid = ssid
     }
-    return data[4] == 2
+
+    init?(data: Data) {
+        let data = Data(data)
+        guard data.count >= 5, data[0] == data.count - 1 else {
+            return nil
+        }
+        isOn = data[4] == 2
+        if isOn, data.count >= 6, data.count == 6 + Int(data[5]) {
+            let name = String(bytes: data.suffix(from: 6), encoding: .utf8) ?? ""
+            ssid = ["", "null"].contains(name) ? nil : name
+        } else {
+            ssid = nil
+        }
+    }
 }
 
 struct SonyCameraStatus: Equatable {

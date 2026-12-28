@@ -46,6 +46,7 @@ protocol SonyCameraDeviceDelegate: AnyObject {
     func sonyCameraDeviceUrl(_ device: SonyCameraDevice, url: String)
     func sonyCameraDeviceStreamKeyWritten(_ device: SonyCameraDevice, streamKey: String)
     func sonyCameraDeviceBattery(_ device: SonyCameraDevice, percentage: Int)
+    func sonyCameraDeviceNetwork(_ device: SonyCameraDevice, network: SonyCameraNetwork)
 }
 
 @MainActor
@@ -68,6 +69,7 @@ final class SonyCameraDevice {
     private var currentRunId: UUID?
     private var streamingModeEnabled = false
     private var isStreaming = false
+    private var waitCount = 0
     private var events: AsyncStream<Event>.Continuation?
     private let startTimer = MainTimer()
     private let batteryTimer = MainTimer()
@@ -158,6 +160,7 @@ final class SonyCameraDevice {
 
     private func connect(runId: UUID, deviceId: UUID) async throws {
         setState(.connecting)
+        waitCount = 0
         try await connectAndReadSession(runId: runId, deviceId: deviceId)
         try await connection.subscribe(sonyCameraTunnelSetResponseId)
         try await connection.subscribe(sonyCameraTunnelNotificationId)
@@ -168,6 +171,8 @@ final class SonyCameraDevice {
         }
         getResponseId = CBUUID(data: Data(response.suffix(2)))
         try await handleStatus(SonyCameraStatus(data: connection.read(sonyCameraStatusId)))
+        try await connection.subscribe(sonyCameraNetworkId)
+        try await readNetwork()
         try await readBattery()
     }
 
@@ -255,7 +260,7 @@ final class SonyCameraDevice {
                     throw "Sony camera does not accept a new destination"
                 }
             }
-            try await sleep(runId: runId)
+            try await stayAwakeAndSleep(runId: runId)
         }
     }
 
@@ -290,7 +295,7 @@ final class SonyCameraDevice {
                     return
                 }
                 setState(.waitingForWifiOn)
-                try await sleep(runId: runId)
+                try await stayAwakeAndSleep(runId: runId)
             } catch {
                 try await reconnect(runId: runId, deviceId: deviceId, error: error)
             }
@@ -317,8 +322,25 @@ final class SonyCameraDevice {
         }
     }
 
+    @discardableResult
+    private func readNetwork() async throws -> SonyCameraNetwork? {
+        guard let network = try await SonyCameraNetwork(data: connection.read(sonyCameraNetworkId)) else {
+            return nil
+        }
+        delegate?.sonyCameraDeviceNetwork(self, network: network)
+        return network
+    }
+
     private func isWifiOn() async throws -> Bool {
-        try await parseSonyCameraIsWifiOn(data: connection.read(sonyCameraNetworkId)) ?? true
+        try await readNetwork()?.isOn ?? true
+    }
+
+    private func stayAwakeAndSleep(runId: UUID) async throws {
+        if waitCount.isMultiple(of: 20) {
+            try? await connection.write(sonyCameraControlId, sonyCameraStayAwakeCommand)
+        }
+        waitCount += 1
+        try await sleep(runId: runId)
     }
 
     private func sleep(runId: UUID) async throws {
@@ -484,6 +506,10 @@ final class SonyCameraDevice {
         switch id {
         case sonyCameraStatusId:
             handleStatus(SonyCameraStatus(data: data))
+        case sonyCameraNetworkId:
+            if let network = SonyCameraNetwork(data: data) {
+                delegate?.sonyCameraDeviceNetwork(self, network: network)
+            }
         case sonyCameraTunnelNotificationId:
             guard let frame = try? SonyCameraTunnelFrame(data: data),
                   frame.type == sonyCameraTunnelStreamErrorType, frame.body.first != 0
