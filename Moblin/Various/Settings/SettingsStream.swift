@@ -198,6 +198,20 @@ enum SettingsStreamSrtImplementation: String, Codable, CaseIterable {
     }
 }
 
+enum SettingsStreamSrtlaImplementation: String, Codable, CaseIterable {
+    case classic = "Classic"
+    case experimental = "Experimental"
+
+    func toString() -> String {
+        switch self {
+        case .classic:
+            String(localized: "Classic")
+        case .experimental:
+            String(localized: "Experimental")
+        }
+    }
+}
+
 enum SettingsStreamAudioCodec: String, Codable, CaseIterable {
     case aac = "AAC"
     case opus = "OPUS"
@@ -217,6 +231,15 @@ enum SettingsStreamAudioCodec: String, Codable, CaseIterable {
             "AAC"
         case .opus:
             "Opus"
+        }
+    }
+
+    func mixerSampleRates() -> [SettingsAudioMixerSampleRate] {
+        switch self {
+        case .aac:
+            SettingsAudioMixerSampleRate.allCases
+        case .opus:
+            [.hz48000]
         }
     }
 }
@@ -518,6 +541,7 @@ class SettingsStreamSrt: Codable, ObservableObject {
     var connectionPriorities: SettingsStreamSrtConnectionPriorities = .init()
     @Published var dnsLookupStrategy: SettingsDnsLookupStrategy = .system
     @Published var implementation: SettingsStreamSrtImplementation = .moblin
+    @Published var srtlaImplementation: SettingsStreamSrtlaImplementation = .classic
     @Published var bigPackets: Bool = true
 
     init() {}
@@ -531,6 +555,7 @@ class SettingsStreamSrt: Codable, ObservableObject {
         case connectionPriorities
         case dnsLookupStrategy
         case implementation
+        case srtlaImplementation
         case bigPackets
     }
 
@@ -544,6 +569,7 @@ class SettingsStreamSrt: Codable, ObservableObject {
         try container.encode(.connectionPriorities, connectionPriorities)
         try container.encode(.dnsLookupStrategy, dnsLookupStrategy)
         try container.encode(.implementation, implementation)
+        try container.encode(.srtlaImplementation, srtlaImplementation)
         try container.encode(.bigPackets, bigPackets)
     }
 
@@ -559,6 +585,9 @@ class SettingsStreamSrt: Codable, ObservableObject {
                                                 .init())
         dnsLookupStrategy = container.decode(.dnsLookupStrategy, SettingsDnsLookupStrategy.self, .system)
         implementation = container.decode(.implementation, SettingsStreamSrtImplementation.self, .moblin)
+        srtlaImplementation = container.decode(.srtlaImplementation,
+                                               SettingsStreamSrtlaImplementation.self,
+                                               .classic)
         bigPackets = container.decode(.bigPackets, Bool.self, true)
     }
 
@@ -580,6 +609,7 @@ class SettingsStreamSrt: Codable, ObservableObject {
         new.connectionPriorities = connectionPriorities.clone()
         new.dnsLookupStrategy = dnsLookupStrategy
         new.implementation = implementation
+        new.srtlaImplementation = srtlaImplementation
         new.bigPackets = bigPackets
         return new
     }
@@ -863,6 +893,7 @@ class SettingsStreamReplay: Codable, ObservableObject {
     @Published var outStinger: SettingsStreamReplayStinger = .init()
     @Published var postTriggerDelay: Int = 3
     @Published var layout: SettingsWidgetLayout = .init()
+    var centerOffsetMigrated: Bool = true
     var enterForegroundCountAtLatestUsage: Int?
 
     init() {}
@@ -878,7 +909,7 @@ class SettingsStreamReplay: Codable, ObservableObject {
         case y
         case size
         case alignment
-        case positioningLock
+        case centerOffsetMigrated
         case enterForegroundCountAtLatestUsage
     }
 
@@ -893,7 +924,7 @@ class SettingsStreamReplay: Codable, ObservableObject {
         try container.encode(.y, layout.y)
         try container.encode(.size, layout.size)
         try container.encode(.alignment, layout.alignment)
-        try container.encode(.positioningLock, layout.positioningLock)
+        try container.encode(.centerOffsetMigrated, centerOffsetMigrated)
         try container.encode(.enterForegroundCountAtLatestUsage, enterForegroundCountAtLatestUsage)
     }
 
@@ -913,13 +944,14 @@ class SettingsStreamReplay: Codable, ObservableObject {
         outStinger = container.decode(.outStinger, SettingsStreamReplayStinger.self, .init())
         postTriggerDelay = container.decode(.postTriggerDelay, Int.self, 3)
         layout.x = container.decode(.x, Double.self, 0.0)
-        layout.updateXString()
         layout.y = container.decode(.y, Double.self, 0.0)
-        layout.updateYString()
         layout.size = container.decode(.size, Double.self, 100.0)
-        layout.updateSizeString()
         layout.alignment = container.decode(.alignment, SettingsAlignment.self, .topLeft)
-        layout.positioningLock = container.decode(.positioningLock, Bool.self, false)
+        centerOffsetMigrated = container.decode(.centerOffsetMigrated, Bool.self, false)
+        if !centerOffsetMigrated {
+            layout.resetCenterOffsets()
+            centerOffsetMigrated = true
+        }
         enterForegroundCountAtLatestUsage = container.decode(.enterForegroundCountAtLatestUsage,
                                                              Int?.self,
                                                              nil)
@@ -1277,7 +1309,7 @@ class SettingsStream: Codable, Identifiable, Equatable, ObservableObject, Named,
     @Published var url: String = defaultStreamUrl
     @Published var twitchChannelName: String = ""
     var twitchChannelId: String = ""
-    var twitchShowFollows: Bool?
+    private var twitchShowFollows: Bool?
     var twitchChatAlerts: SettingsTwitchAlerts = .init()
     var twitchToastAlerts: SettingsTwitchAlerts = .init()
     var twitchAccessToken: String = ""
@@ -1313,6 +1345,8 @@ class SettingsStream: Codable, Identifiable, Equatable, ObservableObject, Named,
     @Published var youTubeScheduleStreamAutoStop: Bool = true
     @Published var soopChannelName: String = ""
     var soopStreamId: String = ""
+    @Published var doinkAccessToken: String = ""
+    @Published var doinkChannelName: String = ""
     var openStreamingPlatformUrl: String = ""
     var openStreamingPlatformChannelId: String = ""
     @Published var obsWebSocketEnabled: Bool = false
@@ -1418,6 +1452,7 @@ class SettingsStream: Codable, Identifiable, Equatable, ObservableObject, Named,
         case youTubeScheduleStreamAutoStop
         case afreecaTvChannelName
         case afreecaTvStreamId
+        case doinkChannelName
         case openStreamingPlatformUrl
         case openStreamingPlatformChannelId
         case obsWebSocketEnabled
@@ -1519,6 +1554,7 @@ class SettingsStream: Codable, Identifiable, Equatable, ObservableObject, Named,
         try container.encode(.youTubeScheduleStreamAutoStop, youTubeScheduleStreamAutoStop)
         try container.encode(.afreecaTvChannelName, soopChannelName)
         try container.encode(.afreecaTvStreamId, soopStreamId)
+        try container.encode(.doinkChannelName, doinkChannelName)
         try container.encode(.openStreamingPlatformUrl, openStreamingPlatformUrl)
         try container.encode(.openStreamingPlatformChannelId, openStreamingPlatformChannelId)
         try container.encode(.obsWebSocketEnabled, obsWebSocketEnabled)
@@ -1631,6 +1667,7 @@ class SettingsStream: Codable, Identifiable, Equatable, ObservableObject, Named,
         youTubeScheduleStreamAutoStop = container.decode(.youTubeScheduleStreamAutoStop, Bool.self, true)
         soopChannelName = container.decode(.afreecaTvChannelName, String.self, "")
         soopStreamId = container.decode(.afreecaTvStreamId, String.self, "")
+        doinkChannelName = container.decode(.doinkChannelName, String.self, "")
         openStreamingPlatformUrl = container.decode(.openStreamingPlatformUrl, String.self, "")
         openStreamingPlatformChannelId = container.decode(.openStreamingPlatformChannelId, String.self, "")
         obsWebSocketEnabled = container.decode(.obsWebSocketEnabled, Bool.self, false)
@@ -1761,6 +1798,11 @@ class SettingsStream: Codable, Identifiable, Equatable, ObservableObject, Named,
         new.youTubeScheduleStreamAutoStop = youTubeScheduleStreamAutoStop
         new.soopChannelName = soopChannelName
         new.soopStreamId = soopStreamId
+        new.doinkAccessToken = doinkAccessToken
+        new.doinkChannelName = doinkChannelName
+        if !doinkAccessToken.isEmpty {
+            storeDoinkAccessTokenInKeychain(streamId: new.id, accessToken: doinkAccessToken)
+        }
         new.openStreamingPlatformUrl = openStreamingPlatformUrl
         new.openStreamingPlatformChannelId = openStreamingPlatformChannelId
         new.obsWebSocketEnabled = obsWebSocketEnabled
@@ -1818,7 +1860,7 @@ class SettingsStream: Codable, Identifiable, Equatable, ObservableObject, Named,
         return new
     }
 
-    func getScheme() -> String? {
+    private func getScheme() -> String? {
         URL(string: url)?.scheme
     }
 
@@ -1878,7 +1920,11 @@ class SettingsStream: Codable, Identifiable, Equatable, ObservableObject, Named,
         }
     }
 
-    func isRtmps() -> Bool {
+    func supportsMultiStreaming() -> Bool {
+        getProtocol() == .rtmp
+    }
+
+    private func isRtmps() -> Bool {
         getScheme() == "rtmps"
     }
 
@@ -1948,6 +1994,7 @@ class SettingsStream: Codable, Identifiable, Equatable, ObservableObject, Named,
     func removeAccessTokens() {
         twitchAccessToken = ""
         kickAccessToken = ""
+        doinkAccessToken = ""
         vkVideoLiveAccessToken = ""
     }
 
@@ -1989,6 +2036,7 @@ class SettingsStream: Codable, Identifiable, Equatable, ObservableObject, Named,
         }
         twitchAccessToken = old.twitchAccessToken
         kickAccessToken = old.kickAccessToken
+        doinkAccessToken = old.doinkAccessToken
         vkVideoLiveAccessToken = old.vkVideoLiveAccessToken
     }
 
@@ -2006,6 +2054,7 @@ class SettingsStream: Codable, Identifiable, Equatable, ObservableObject, Named,
     func loadFromKeychain() {
         twitchAccessToken = loadTwitchAccessTokenFromKeychain(streamId: id) ?? ""
         kickAccessToken = loadKickAccessTokenFromKeychain(streamId: id) ?? ""
+        doinkAccessToken = loadDoinkAccessTokenFromKeychain(streamId: id) ?? ""
         vkVideoLiveAccessToken = loadVkVideoLiveAccessTokenFromKeychain(streamId: id) ?? ""
         if let encoded = loadYouTubeAuthStateFromKeychain(streamId: id) {
             youTubeAuthState = decodeYouTubeAuthState(encoded: Data(base64Encoded: encoded))

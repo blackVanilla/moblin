@@ -587,11 +587,10 @@ class RemoteControlAssistant: NSObject {
     }
 
     private func handleStringMessage(webSocket _: NWConnection, message: String) {
-        // logger.info("remote-control-assistant: Received \(message.prefix(250))")
         do {
             let message = try RemoteControlMessageToAssistant.fromJson(data: message)
             switch message {
-            case let .identify(streamerId: _, authentication: authentication, appAttest: _):
+            case let .identify(streamerId: _, authentication: authentication):
                 handleIdentify(authentication: authentication)
             case let .event(data: data):
                 try handleEvent(data: data)
@@ -607,6 +606,8 @@ class RemoteControlAssistant: NSObject {
                 )
             case .ping:
                 handlePing()
+            case let .request(id: id, data: _):
+                send(message: .response(id: id, result: .unknownRequest, data: nil))
             }
         } catch {
             logger.debug("remote-control-assistant: Failed to process message with error \(error)")
@@ -649,6 +650,10 @@ class RemoteControlAssistant: NSObject {
         case .wheelOfLuck:
             break
         case .icon:
+            break
+        case .mediaShare:
+            break
+        case .live:
             break
         case let .stats(data: data):
             delegate?.remoteControlAssistantStats(data: data)

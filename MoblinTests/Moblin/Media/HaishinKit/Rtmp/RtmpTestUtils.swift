@@ -37,6 +37,8 @@ extension RtmpModelMock: RtmpStreamDelegate {
 extension RtmpModelMock: ProcessorDelegate {
     func streamAudioLevel(audioLevel _: Float, numberOfAudioChannels _: Int, sampleRate _: Double) {}
 
+    func streamAudioMixerStatus(status _: AudioMixerStatus) {}
+
     func streamLowFpsImage(lowFpsImage _: Data?, frameNumber _: UInt64) {}
 
     func streamVideoAttachCameraError() {}
@@ -46,6 +48,8 @@ extension RtmpModelMock: ProcessorDelegate {
     func streamVideoBufferedVideoReady(cameraId _: UUID) {}
 
     func streamVideoBufferedVideoRemoved(cameraId _: UUID) {}
+
+    func streamVideoBufferedVideoSize(cameraId _: UUID, size _: CGSize) {}
 
     func streamVideoFps(fps _: Int) {}
 

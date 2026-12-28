@@ -294,6 +294,10 @@ struct QuickButtonsInnerView: View {
         model.toggleShowingPanel(type: .widgets, panel: .sceneWidgets)
     }
 
+    private func widgetControlsAction() {
+        model.toggleShowingPanel(type: .widgetControls, panel: .widgetControls)
+    }
+
     private func lutsAction() {
         model.toggleShowingPanel(type: .luts, panel: .luts)
         model.updateLutsButtonState()
@@ -383,12 +387,8 @@ struct QuickButtonsInnerView: View {
         model.toggleMoblinInMouth()
     }
 
-    private func glassesAction() {
-        model.triggerGlasses()
-    }
-
-    private func sparkleAction() {
-        model.triggerSparkle()
+    private func reactionsAction() {
+        model.toggleShowingPanel(type: .reactions, panel: .reactions)
     }
 
     private func beautyAction() {
@@ -752,6 +752,15 @@ struct QuickButtonsInnerView: View {
                             widgetsAction()
                             stopFilteringUnlessPresentingDialog()
                         }
+                    case .widgetControls:
+                        QuickButtonImage(model: model,
+                                         quickButtonsSettings: quickButtonsSettings,
+                                         button: button,
+                                         buttonSize: size)
+                        {
+                            widgetControlsAction()
+                            stopFilteringUnlessPresentingDialog()
+                        }
                     case .luts:
                         QuickButtonImage(model: model,
                                          quickButtonsSettings: quickButtonsSettings,
@@ -822,6 +831,15 @@ struct QuickButtonsInnerView: View {
                                          buttonSize: size)
                         {
                             soundBoardAction()
+                            stopFilteringUnlessPresentingDialog()
+                        }
+                    case .reactions:
+                        QuickButtonImage(model: model,
+                                         quickButtonsSettings: quickButtonsSettings,
+                                         button: button,
+                                         buttonSize: size)
+                        {
+                            reactionsAction()
                             stopFilteringUnlessPresentingDialog()
                         }
                     case .skipCurrentTts:
@@ -1007,32 +1025,6 @@ struct QuickButtonsInnerView: View {
                         {
                             privacyAction()
                             stopFilteringUnlessPresentingDialog()
-                        }
-                    case .glasses:
-                        QuickButtonImage(model: model,
-                                         quickButtonsSettings: quickButtonsSettings,
-                                         button: button,
-                                         buttonSize: size)
-                        {
-                            glassesAction()
-                            stopFilteringUnlessPresentingDialog()
-                        }
-                    case .sparkle:
-                        ZStack {
-                            QuickButtonImage(model: model,
-                                             quickButtonsSettings: quickButtonsSettings,
-                                             button: button,
-                                             buttonSize: size)
-                            {
-                                sparkleAction()
-                                stopFilteringUnlessPresentingDialog()
-                            }
-                            Image(systemName: "sparkle")
-                                .rotationEffect(.degrees(70))
-                                .offset(CGSize(width: 11, height: 0))
-                                .font(.system(size: 18))
-                                .foregroundStyle(.white)
-                                .frame(width: size, height: size)
                         }
                     case .beauty:
                         QuickButtonImage(model: model,

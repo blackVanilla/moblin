@@ -69,7 +69,16 @@ struct SettingsAccsoonSeeMoSuite {
         let mic = SettingsMicsMic(name: device.camera(), inputUid: device.id.uuidString, connected: false)
         #expect(mic.isAccsoonSeeMo())
         #expect(mic.isNetwork())
-        #expect(!mic.isExternal())
+        #expect(!mic.isAudioSession())
+    }
+
+    @Test
+    func micBelongsToVideoSource() {
+        let device = SettingsAccsoonSeeMoDevice()
+        let mic = SettingsMicsMic(name: device.camera(), inputUid: device.id.uuidString, connected: false)
+        var videoSource = SettingsVideoSource()
+        videoSource.updateCameraId(settingsCameraId: .accsoonSeeMo(id: device.id))
+        #expect(mic.isMic(of: videoSource))
     }
 
     @Test

@@ -261,7 +261,7 @@ extension Model {
     }
 
     func updateTwitchStream(monotonicNow: ContinuousClock.Instant) {
-        guard isLive, isTwitchViewersConfigured() else {
+        guard isTwitchViewersConfigured() else {
             twitchPlatformStatus = .unknown
             return
         }
@@ -551,7 +551,7 @@ extension Model {
                                                    onComplete: onComplete)
     }
 
-    func twitchRaidStarted(channelLogin: String, channelName: String) {
+    private func twitchRaidStarted(channelLogin: String, channelName: String) {
         raid.state = .ongoing
         raid.channelLogin = channelLogin
         raid.message = String(localized: "Raiding \(channelName)")
@@ -565,12 +565,12 @@ extension Model {
         }
     }
 
-    func twitchRaidCancelled() {
+    private func twitchRaidCancelled() {
         raid.message = String(localized: "Raid cancelled")
         raid.state = .completed
     }
 
-    func twitchRaidCompleted() {
+    private func twitchRaidCompleted() {
         raid.state = .completed
         raid.message = String(localized: "Raid completed!")
     }
@@ -582,12 +582,6 @@ extension Model {
         if raid.progress.progress < raid.progress.goal {
             raid.progress.progress += 1
         }
-    }
-
-    func removeRaid() {
-        raid.state = .idle
-        raid.channelImage = ""
-        raid.channelLogin = ""
     }
 
     private func appendTwitchRaidSent(channelId: String, channelName: String) {

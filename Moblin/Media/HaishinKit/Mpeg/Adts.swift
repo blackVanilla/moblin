@@ -7,12 +7,12 @@ struct AdtsHeader: Equatable {
     var sync = Self.sync
     var protectionAbsent = false
     var profile: UInt8 = 0
-    var sampleFrequencyIndex: UInt8 = 0
-    var channelConfiguration: UInt8 = 0
+    private var sampleFrequencyIndex: UInt8 = 0
+    private var channelConfiguration: UInt8 = 0
     var originalOrCopy = false
     var home = false
-    var copyrightIdBit = false
-    var copyrightIdStart = false
+    private var copyrightIdBit = false
+    private var copyrightIdStart = false
     var aacFrameLength: UInt16 = 0
 
     init?(data: Data) {

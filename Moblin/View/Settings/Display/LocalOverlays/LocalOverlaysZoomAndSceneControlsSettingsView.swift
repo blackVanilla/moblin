@@ -18,14 +18,13 @@ struct LocalOverlaysZoomAndSceneControlsSettingsView: View {
             } footer: {
                 Text("The layout is only used in landscape.")
             }
-            if database.showAllSettings {
-                Section {
-                    Toggle("Buttons", isOn: $show.zoomPresets)
-                    Toggle("Slider", isOn: $show.zoomSlider)
-                } header: {
-                    Text("Zoom")
-                }
+            Section {
+                Toggle("Buttons", isOn: $show.zoomPresets)
+                Toggle("Slider", isOn: $show.zoomSlider)
+            } header: {
+                Text("Zoom")
             }
+            FeatureVideosSectionView(videos: [.zoomAndSceneControls])
         }
         .navigationTitle("Zoom and scene controls")
     }

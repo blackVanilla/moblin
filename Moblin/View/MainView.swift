@@ -172,6 +172,11 @@ private struct MenuView: View {
                 QuickButtonSceneWidgetsView(sceneSelector: model.sceneSelector)
                     .navigationBarTitleDisplayMode(.inline)
             }
+        case .widgetControls:
+            NavigationStack {
+                QuickButtonWidgetControlsView(sceneSelector: model.sceneSelector)
+                    .navigationBarTitleDisplayMode(.inline)
+            }
         case .store:
             NavigationStack {
                 StoreSettingsView(model: model, store: model.store)
@@ -243,6 +248,11 @@ private struct MenuView: View {
         case .soundBoard:
             NavigationStack {
                 QuickButtonSoundBoardView(model: model, gallery: model.database.alertsMediaGallery)
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+        case .reactions:
+            NavigationStack {
+                QuickButtonReactionsView(model: model)
                     .navigationBarTitleDisplayMode(.inline)
             }
         case .none:
@@ -428,7 +438,7 @@ private struct StreamOverlayTapGridView: View {
     @ObservedObject var camera: CameraState
     let size: CGSize
 
-    func drawFocus(context: GraphicsContext, size: CGSize, focusPoint: CGPoint) {
+    private func drawFocus(context: GraphicsContext, size: CGSize, focusPoint: CGPoint) {
         let sideLength = 70.0
         let x = size.width * focusPoint.x - sideLength / 2
         let y = size.height * focusPoint.y - sideLength / 2
@@ -513,6 +523,7 @@ struct MainView: View {
     @ObservedObject var toast: Toast
     @ObservedObject var orientation: Orientation
     @ObservedObject var quickButtons: SettingsQuickButtons
+    @State private var pinchStartAmount: CGFloat?
 
     init(webBrowserController: WebBrowserController,
          streamView: StreamView,
@@ -528,6 +539,7 @@ struct MainView: View {
         self.orientation = orientation
         self.quickButtons = quickButtons
         UITextField.appearance().clearButtonMode = .always
+        UITextField.appearance(whenContainedInInstancesOf: [UIDatePicker.self]).clearButtonMode = .never
     }
 
     private func handleTapToFocus(size: CGSize, location: CGPoint) {
@@ -623,10 +635,14 @@ struct MainView: View {
         .gesture(
             MagnificationGesture()
                 .onChanged { amount in
-                    model.changeZoomX(amount: Float(amount))
+                    if pinchStartAmount == nil {
+                        pinchStartAmount = amount
+                    }
+                    model.changeZoomX(amount: Float(amount / (pinchStartAmount ?? amount)))
                 }
                 .onEnded { amount in
-                    model.commitZoomX(amount: Float(amount))
+                    model.commitZoomX(amount: Float(amount / (pinchStartAmount ?? amount)))
+                    pinchStartAmount = nil
                 }
         )
     }
