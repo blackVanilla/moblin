@@ -191,6 +191,10 @@ class SettingsSonyCamera: Codable, Identifiable, ObservableObject, Named {
         SonyCameraDestination(customUrl: customUrl, latency: srtLatency, streamKey: customStreamKey)
     }
 
+    func isStreamingTo(rtmpServerStreamId: UUID) -> Bool {
+        urlType == .server && serverProtocol == .rtmp && serverRtmpStreamId == rtmpServerStreamId
+    }
+
     func isSrt() -> Bool {
         switch urlType {
         case .server:
