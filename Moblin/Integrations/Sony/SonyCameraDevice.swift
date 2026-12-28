@@ -406,7 +406,14 @@ final class SonyCameraDevice {
                     throw "Sony camera stopped streaming"
                 }
             case .streamFailed:
-                throw "Sony camera reported a streaming error"
+                guard state == .startingStream else {
+                    throw "Sony camera reported a streaming error"
+                }
+                try await sleep(runId: runId)
+                try await sleep(runId: runId)
+                try await enableStreamingMode(runId: runId)
+                setState(.startingStream)
+                try await set(.streaming, Data([sonyCameraOn]))
             case .battery:
                 try? await readBattery()
             case .stop:
