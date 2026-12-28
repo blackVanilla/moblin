@@ -151,6 +151,7 @@ extension Model: SonyCameraDeviceDelegate {
         guard let device = getSonyCameraSettings(sonyCameraDevice) else {
             return
         }
+        let previousState = device.state
         device.state = state
         switch state {
         case .pairing:
@@ -188,6 +189,9 @@ extension Model: SonyCameraDeviceDelegate {
                     subTitle: String(localized: "Make sure the camera is on and connected to WiFi")
                 )
                 device.isStarted = device.autoRestartStream
+                if previousState == .startingStream, device.writtenStreamKey == nil {
+                    device.rewriteDestination = true
+                }
                 restartSonyCameraLiveStreamIfNeededAfterDelay(device: device)
             } else {
                 makeErrorToast(title: String(localized: "Failed to connect to \(device.name)"))
@@ -202,7 +206,22 @@ extension Model: SonyCameraDeviceDelegate {
     }
 
     func sonyCameraDeviceStreamKeyWritten(_ sonyCameraDevice: SonyCameraDevice, streamKey: String) {
-        getSonyCameraSettings(sonyCameraDevice)?.writtenStreamKey = streamKey
+        guard let device = getSonyCameraSettings(sonyCameraDevice) else {
+            return
+        }
+        device.writtenStreamKey = streamKey
+        device.rewriteDestination = false
+        storeSettings()
+    }
+
+    func sonyCameraDeviceSettingsRejected(_ sonyCameraDevice: SonyCameraDevice) {
+        guard let device = getSonyCameraSettings(sonyCameraDevice) else {
+            return
+        }
+        makeErrorToast(
+            title: String(localized: "\(device.name) rejected the stream settings"),
+            subTitle: String(localized: "It streams with the settings in the camera")
+        )
     }
 
     func sonyCameraDeviceBattery(_ sonyCameraDevice: SonyCameraDevice, percentage: Int) {

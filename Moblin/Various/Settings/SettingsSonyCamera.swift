@@ -100,6 +100,7 @@ class SettingsSonyCamera: Codable, Identifiable, ObservableObject, Named {
     @Published var state: SonyCameraDeviceState?
     @Published var batteryPercentage: Int?
     @Published var network: SonyCameraNetwork?
+    var rewriteDestination = false
     let autoRestartStreamTimer = MainTimer()
 
     init() {}
@@ -211,6 +212,7 @@ class SettingsSonyCamera: Codable, Identifiable, ObservableObject, Named {
             bitrate: bitrate,
             destination: destination,
             writtenStreamKey: writtenStreamKey,
+            rewriteDestination: rewriteDestination,
             turnOffStreamingMode: turnOffStreamingMode
         )
     }

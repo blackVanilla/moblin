@@ -43,6 +43,7 @@ struct SonyCameraStreamSettings: Equatable {
     var bitrate: UInt32 = 6_000_000
     var destination = SonyCameraDestination(url: "", streamKey: "")
     var writtenStreamKey: String?
+    var rewriteDestination = false
     var turnOffStreamingMode = true
 }
 
@@ -53,6 +54,7 @@ protocol SonyCameraDeviceDelegate: AnyObject {
     func sonyCameraDeviceStreamKeyWritten(_ device: SonyCameraDevice, streamKey: String)
     func sonyCameraDeviceBattery(_ device: SonyCameraDevice, percentage: Int)
     func sonyCameraDeviceNetwork(_ device: SonyCameraDevice, network: SonyCameraNetwork)
+    func sonyCameraDeviceSettingsRejected(_ device: SonyCameraDevice)
 }
 
 @MainActor
@@ -68,7 +70,9 @@ final class SonyCameraDevice {
 
     weak var delegate: (any SonyCameraDeviceDelegate)?
     private var state: SonyCameraDeviceState = .idle
-    private var connection = SonyCameraBleConnection()
+    private let createConnection: @MainActor () -> any SonyCameraConnection
+    private let pollInterval: Double
+    private var connection: any SonyCameraConnection
     private var task: Task<Void, Never>?
     private var sessionId: UInt8 = 0
     private var getResponseId = sonyCameraTunnelGetResponseId
@@ -81,6 +85,16 @@ final class SonyCameraDevice {
     private var events: AsyncStream<Event>.Continuation?
     private let startTimer = MainTimer()
     private let batteryTimer = MainTimer()
+    private var rejectedSettings: SonyCameraStreamSettings?
+
+    init(
+        createConnection: @escaping @MainActor () -> any SonyCameraConnection = { SonyCameraBleConnection() },
+        pollInterval: Double = 1.0
+    ) {
+        self.createConnection = createConnection
+        self.pollInterval = pollInterval
+        connection = createConnection()
+    }
 
     func startLiveStream(deviceId: UUID, settings: SonyCameraStreamSettings) {
         turnOffStreamingMode = settings.turnOffStreamingMode
@@ -205,7 +219,7 @@ final class SonyCameraDevice {
     }
 
     private func openConnection(deviceId: UUID) async throws {
-        connection = SonyCameraBleConnection()
+        connection = createConnection()
         connection.onNotification = { [weak self] id, data in
             self?.handleNotification(id: id, data: data)
         }
@@ -249,7 +263,13 @@ final class SonyCameraDevice {
 
     private func isDestinationWritten(url: String, settings: SonyCameraStreamSettings) async throws -> Bool {
         let destination = settings.destination
-        guard url == destination.url, settings.writtenStreamKey == destination.streamKey else {
+        logger.info("""
+        sony-camera: Destination is \(url == destination.url ? "same" : "different"), stream key is \
+        \(settings.writtenStreamKey.map { $0 == destination.streamKey ? "same" : "different" } ?? "unknown")
+        """)
+        guard !settings.rewriteDestination, url == destination.url,
+              settings.writtenStreamKey ?? destination.streamKey == destination.streamKey
+        else {
             return false
         }
         if let port = destination.port, try await parseSonyCameraPort(body: get(.port)) != port {
@@ -268,32 +288,41 @@ final class SonyCameraDevice {
         url: String,
         settings: SonyCameraStreamSettings
     ) async throws {
-        let isConfigured = try await isConfigured(settings: settings)
-        let isDestinationWritten = try await isDestinationWritten(url: url, settings: settings)
-        logger.info("""
-        sony-camera: Settings written \(isConfigured), destination written \(isDestinationWritten)
-        """)
-        guard !isConfigured || !isDestinationWritten else {
-            return
-        }
-        setState(.configuring)
-        if isStreamingModeOn {
-            try await set(.streamingMode, Data([sonyCameraOff]))
-        }
-        if !isConfigured {
-            try await writeWhenAllowed(runId: runId, deviceId: deviceId) {
-                try await self.configure(settings: settings)
-            }
-        }
-        if !isDestinationWritten {
+        if try await !isDestinationWritten(url: url, settings: settings) {
+            try await turnOffStreamingModeIfNeeded()
             try await writeWhenAllowed(runId: runId, deviceId: deviceId) {
                 try await self.set(.openDestination, Data())
                 try await self.writeDestination(settings.destination)
             }
+            connection.disconnect()
+            try checkIsCurrent(runId)
+            try await connect(runId: runId, deviceId: deviceId)
         }
-        connection.disconnect()
-        try checkIsCurrent(runId)
-        try await connect(runId: runId, deviceId: deviceId)
+        if try await !isConfigured(settings: settings), !isRejected(settings: settings) {
+            try await turnOffStreamingModeIfNeeded()
+            do {
+                try await writeWhenAllowed(runId: runId, deviceId: deviceId) {
+                    try await self.configure(settings: settings)
+                }
+            } catch let error as SonyCameraRejectedError {
+                logger.info("sony-camera: Using stream settings in the camera: \(error)")
+                rejectedSettings = settings
+                delegate?.sonyCameraDeviceSettingsRejected(self)
+            }
+        }
+    }
+
+    private func isRejected(settings: SonyCameraStreamSettings) -> Bool {
+        rejectedSettings?.resolution == settings.resolution
+            && rejectedSettings?.fps == settings.fps
+            && rejectedSettings?.bitrate == settings.bitrate
+    }
+
+    private func turnOffStreamingModeIfNeeded() async throws {
+        setState(.configuring)
+        if isStreamingModeOn {
+            try await set(.streamingMode, Data([sonyCameraOff]))
+        }
     }
 
     private func writeWhenAllowed(
@@ -400,7 +429,7 @@ final class SonyCameraDevice {
     }
 
     private func sleep(runId: UUID) async throws {
-        try await Task.sleep(nanoseconds: 1_000_000_000)
+        try await Task.sleep(nanoseconds: UInt64(pollInterval * 1_000_000_000))
         try checkIsCurrent(runId)
     }
 
@@ -493,26 +522,23 @@ final class SonyCameraDevice {
     private func isConfigured(settings: SonyCameraStreamSettings) async throws -> Bool {
         let resolution = try await SonyCameraChoice(body: get(.resolution)).current
         let fps = try await SonyCameraChoice(body: get(.fps))
-        let imageQuality = try await SonyCameraChoice(body: get(.imageQuality)).current
         let bitrate = try await SonyCameraBitrate(body: get(.bitrate))
         logger.info("""
-        sony-camera: Camera has resolution \(resolution), FPS \(fps.current), quality \(imageQuality) \
-        and bitrate \(bitrate.current)
+        sony-camera: Camera has resolution \(resolution), FPS \(fps.current) and bitrate \(bitrate.current)
         """)
         return resolution == settings.resolution.toSonyCamera()
             && fps.current == settings.fps.toSonyCamera(choice: fps)
-            && imageQuality == sonyCameraCustomImageQuality
             && bitrate.current == bitrate.closest(bitrate: settings.bitrate)
     }
 
     private func configure(settings: SonyCameraStreamSettings) async throws {
+        try await set(.imageQuality, Data([sonyCameraCustomImageQuality]))
         try await set(.resolution, Data([settings.resolution.toSonyCamera()]))
         let fps = try await SonyCameraChoice(body: get(.fps))
         guard let value = settings.fps.toSonyCamera(choice: fps) else {
             throw "Sony camera supports no frame rate at this resolution"
         }
         try await set(.fps, Data([value]))
-        try await set(.imageQuality, Data([sonyCameraCustomImageQuality]))
         let bitrate = try await SonyCameraBitrate(body: get(.bitrate))
         try await set(.bitrate, bitrate.pack(bitrate: settings.bitrate))
     }
