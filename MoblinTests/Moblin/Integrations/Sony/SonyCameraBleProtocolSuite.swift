@@ -99,6 +99,17 @@ struct SonyCameraBleProtocolSuite {
     }
 
     @Test(arguments: [
+        (6_000_000, 6_000_000),
+        (6_050_000, 6_000_000),
+        (1_500_000, 4_500_000),
+        (38_000_000, 27_000_000),
+    ] as [(UInt32, UInt32)])
+    func closestBitrate(bitrate: UInt32, expected: UInt32) throws {
+        let supported = try SonyCameraBitrate(body: Data([0x00, 0x96, 0x01, 0x0E, 0x00, 0x2D]))
+        #expect(supported.closest(bitrate: bitrate) == expected)
+    }
+
+    @Test(arguments: [
         SettableFpsCase(testDescription: "Low PAL", fps: .low, choice: [2, 0x0A], value: 4),
         SettableFpsCase(testDescription: "High PAL", fps: .high, choice: [4, 0x0A], value: 2),
         SettableFpsCase(testDescription: "Low NTSC", fps: .low, choice: [1, 0x05], value: 3),

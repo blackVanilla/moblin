@@ -3,11 +3,15 @@ import Foundation
 
 private let connectTimeout = 30.0
 private let pairingTimeout = 30.0
-private let startStreamingTimeout = 30.0
+private let startStreamingTimeout = 45.0
 private let batteryPollInterval = 30.0
-private let maximumOpenDestinationAttempts = 5
+private let maximumRejectedAttempts = 5
 private let maximumReconnectAttempts = 5
-private let silentStreamingModeAttempts = 5
+private let silentStreamingModeAttempts = 20
+
+private struct SonyCameraRejectedError: Error, CustomStringConvertible {
+    let description: String
+}
 
 enum SonyCameraDeviceState {
     case idle
@@ -137,16 +141,12 @@ final class SonyCameraDevice {
             let url = try await readCameraUrl()
             if let settings {
                 if !isStreaming {
-                    if try await !isDestinationWritten(url: url, settings: settings) {
-                        if isStreamingModeOn {
-                            try await set(.streamingMode, Data([sonyCameraOff]))
-                        }
-                        try await openDestinationWithReconnect(runId: runId, deviceId: deviceId)
-                        try await writeDestination(settings.destination)
-                        connection.disconnect()
-                        try checkIsCurrent(runId)
-                        try await connect(runId: runId, deviceId: deviceId)
-                    }
+                    try await writeSettings(
+                        runId: runId,
+                        deviceId: deviceId,
+                        url: url,
+                        settings: settings
+                    )
                     try await waitForWifiOn(runId: runId, deviceId: deviceId)
                 }
                 try await stream(runId: runId, settings: settings)
@@ -262,37 +262,64 @@ final class SonyCameraDevice {
         return true
     }
 
-    private func openDestination(runId: UUID) async throws {
-        var attempt = 0
-        while true {
-            let response = try await send(
-                .set,
-                SonyCameraTunnelSetType.openDestination.rawValue,
-                Data()
-            )
-            if response.first == 0 {
-                return
-            }
-            if try await isWifiOn() {
-                if state != .waitingForWifiOff {
-                    logger.info("sony-camera: New destination rejected with \(response.hexString())")
-                    setState(.waitingForWifiOff)
-                }
-            } else {
-                attempt += 1
-                if attempt == maximumOpenDestinationAttempts {
-                    throw "Sony camera rejected a new destination with \(response.hexString())"
-                }
-            }
-            try await stayAwakeAndSleep(runId: runId)
+    private func writeSettings(
+        runId: UUID,
+        deviceId: UUID,
+        url: String,
+        settings: SonyCameraStreamSettings
+    ) async throws {
+        let isConfigured = try await isConfigured(settings: settings)
+        let isDestinationWritten = try await isDestinationWritten(url: url, settings: settings)
+        logger.info("""
+        sony-camera: Settings written \(isConfigured), destination written \(isDestinationWritten)
+        """)
+        guard !isConfigured || !isDestinationWritten else {
+            return
         }
+        setState(.configuring)
+        if isStreamingModeOn {
+            try await set(.streamingMode, Data([sonyCameraOff]))
+        }
+        if !isConfigured {
+            try await writeWhenAllowed(runId: runId, deviceId: deviceId) {
+                try await self.configure(settings: settings)
+            }
+        }
+        if !isDestinationWritten {
+            try await writeWhenAllowed(runId: runId, deviceId: deviceId) {
+                try await self.set(.openDestination, Data())
+                try await self.writeDestination(settings.destination)
+            }
+        }
+        connection.disconnect()
+        try checkIsCurrent(runId)
+        try await connect(runId: runId, deviceId: deviceId)
     }
 
-    private func openDestinationWithReconnect(runId: UUID, deviceId: UUID) async throws {
+    private func writeWhenAllowed(
+        runId: UUID,
+        deviceId: UUID,
+        write: () async throws -> Void
+    ) async throws {
+        var attempt = 0
         while true {
             do {
-                try await openDestination(runId: runId)
+                try await write()
+                setState(.configuring)
                 return
+            } catch let error as SonyCameraRejectedError {
+                if try await isWifiOn() {
+                    if state != .waitingForWifiOff {
+                        logger.info("sony-camera: \(error)")
+                        setState(.waitingForWifiOff)
+                    }
+                } else {
+                    attempt += 1
+                    if attempt == maximumRejectedAttempts {
+                        throw error
+                    }
+                }
+                try await stayAwakeAndSleep(runId: runId)
             } catch {
                 try await reconnect(runId: runId, deviceId: deviceId, error: error)
             }
@@ -300,7 +327,6 @@ final class SonyCameraDevice {
     }
 
     private func writeDestination(_ destination: SonyCameraDestination) async throws {
-        setState(.configuring)
         try await set(.url, Data(destination.url.utf8))
         if let port = destination.port {
             try await set(.port, packSonyCameraPort(port))
@@ -386,15 +412,12 @@ final class SonyCameraDevice {
         }
     }
 
-    private func stream(runId: UUID, settings: SonyCameraStreamSettings) async throws {
+    private func stream(runId: UUID, settings _: SonyCameraStreamSettings) async throws {
         let (stream, continuation) = AsyncStream<Event>.makeStream()
         events = continuation
         if isStreaming {
             streamingModeEnabled = true
         } else {
-            setState(.configuring)
-            try await configure(settings: settings)
-            try checkIsCurrent(runId)
             setState(.startingStream)
             streamingModeEnabled = true
             try await enableStreamingMode(runId: runId)
@@ -467,6 +490,21 @@ final class SonyCameraDevice {
         }
     }
 
+    private func isConfigured(settings: SonyCameraStreamSettings) async throws -> Bool {
+        let resolution = try await SonyCameraChoice(body: get(.resolution)).current
+        let fps = try await SonyCameraChoice(body: get(.fps))
+        let imageQuality = try await SonyCameraChoice(body: get(.imageQuality)).current
+        let bitrate = try await SonyCameraBitrate(body: get(.bitrate))
+        logger.info("""
+        sony-camera: Camera has resolution \(resolution), FPS \(fps.current), quality \(imageQuality) \
+        and bitrate \(bitrate.current)
+        """)
+        return resolution == settings.resolution.toSonyCamera()
+            && fps.current == settings.fps.toSonyCamera(choice: fps)
+            && imageQuality == sonyCameraCustomImageQuality
+            && bitrate.current == bitrate.closest(bitrate: settings.bitrate)
+    }
+
     private func configure(settings: SonyCameraStreamSettings) async throws {
         try await set(.resolution, Data([settings.resolution.toSonyCamera()]))
         let fps = try await SonyCameraChoice(body: get(.fps))
@@ -517,7 +555,9 @@ final class SonyCameraDevice {
     private func set(_ type: SonyCameraTunnelSetType, _ body: Data) async throws {
         let response = try await send(.set, type.rawValue, body)
         guard response.first == 0 else {
-            throw "Sony camera rejected \(type) with \(response.hexString())"
+            throw SonyCameraRejectedError(
+                description: "Sony camera rejected \(type) with \(response.hexString())"
+            )
         }
     }
 
