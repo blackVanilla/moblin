@@ -32,7 +32,6 @@ enum SonyCameraTunnelOperation: UInt16 {
 }
 
 enum SonyCameraTunnelGetType: UInt32 {
-    case imageQuality = 4
     case url = 7
     case resolution = 8
     case fps = 9

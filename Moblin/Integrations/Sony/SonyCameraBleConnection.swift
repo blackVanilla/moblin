@@ -4,7 +4,36 @@ import Foundation
 private let operationTimeout = 10.0
 
 @MainActor
-final class SonyCameraBleConnection: NSObject {
+protocol SonyCameraConnection: AnyObject {
+    var onNotification: ((CBUUID, Data) -> Void)? { get set }
+    var onDisconnected: (() -> Void)? { get set }
+    func connect(deviceId: UUID, timeout: Double) async throws
+    func disconnect()
+    func isConnected() -> Bool
+    func maximumWriteLength() -> Int
+    func read(_ id: CBUUID, timeout: Double) async throws -> Data
+    func write(_ id: CBUUID, _ data: Data) async throws
+    func subscribe(_ id: CBUUID, timeout: Double) async throws
+    func clearNotifications(_ id: CBUUID)
+    func nextNotification(_ id: CBUUID, timeout: Double) async throws -> Data
+}
+
+extension SonyCameraConnection {
+    func read(_ id: CBUUID) async throws -> Data {
+        try await read(id, timeout: operationTimeout)
+    }
+
+    func subscribe(_ id: CBUUID) async throws {
+        try await subscribe(id, timeout: operationTimeout)
+    }
+
+    func nextNotification(_ id: CBUUID) async throws -> Data {
+        try await nextNotification(id, timeout: operationTimeout)
+    }
+}
+
+@MainActor
+final class SonyCameraBleConnection: NSObject, SonyCameraConnection {
     private enum Operation: Equatable {
         case powerOn
         case connect
@@ -70,7 +99,7 @@ final class SonyCameraBleConnection: NSObject {
         peripheral?.maximumWriteValueLength(for: .withoutResponse) ?? 0
     }
 
-    func read(_ id: CBUUID, timeout: Double = operationTimeout) async throws -> Data {
+    func read(_ id: CBUUID, timeout: Double) async throws -> Data {
         let characteristic = try getCharacteristic(id)
         return try await perform(.read(id), timeout: timeout) {
             peripheral?.readValue(for: characteristic)
@@ -84,7 +113,7 @@ final class SonyCameraBleConnection: NSObject {
         }
     }
 
-    func subscribe(_ id: CBUUID, timeout: Double = operationTimeout) async throws {
+    func subscribe(_ id: CBUUID, timeout: Double) async throws {
         let characteristic = try getCharacteristic(id)
         notifications[id] = []
         try await perform(.subscribe(id), timeout: timeout) {
@@ -96,7 +125,7 @@ final class SonyCameraBleConnection: NSObject {
         notifications[id] = []
     }
 
-    func nextNotification(_ id: CBUUID, timeout: Double = operationTimeout) async throws -> Data {
+    func nextNotification(_ id: CBUUID, timeout: Double) async throws -> Data {
         if let data = notifications[id]?.first {
             notifications[id]?.removeFirst()
             return data
