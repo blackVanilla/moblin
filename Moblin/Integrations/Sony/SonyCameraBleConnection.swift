@@ -66,6 +66,10 @@ final class SonyCameraBleConnection: NSObject {
         peripheral?.state == .connected && !characteristics.isEmpty
     }
 
+    func maximumWriteLength() -> Int {
+        peripheral?.maximumWriteValueLength(for: .withoutResponse) ?? 0
+    }
+
     func read(_ id: CBUUID, timeout: Double = operationTimeout) async throws -> Data {
         let characteristic = try getCharacteristic(id)
         return try await perform(.read(id), timeout: timeout) {

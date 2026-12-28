@@ -6,6 +6,7 @@ nonisolated(unsafe) let sonyCameraPairingServiceId = CBUUID(string: "8000EE00-EE
 nonisolated(unsafe) let sonyCameraTunnelServiceId = CBUUID(string: "8000BB00-BB00-FFFF-FFFF-FFFFFFFFFFFF")
 nonisolated(unsafe) let sonyCameraStatusId = CBUUID(string: "CC09")
 nonisolated(unsafe) let sonyCameraBatteryId = CBUUID(string: "CC10")
+nonisolated(unsafe) let sonyCameraNetworkId = CBUUID(string: "CCA1")
 nonisolated(unsafe) let sonyCameraPairingCommandId = CBUUID(string: "EE01")
 nonisolated(unsafe) let sonyCameraPairingResultId = CBUUID(string: "EE03")
 nonisolated(unsafe) let sonyCameraTunnelGetId = CBUUID(string: "BB01")
@@ -33,6 +34,7 @@ enum SonyCameraTunnelGetType: UInt32 {
     case resolution = 8
     case fps = 9
     case bitrate = 10
+    case port = 14
 }
 
 enum SonyCameraTunnelSetType: UInt32 {
@@ -40,6 +42,10 @@ enum SonyCameraTunnelSetType: UInt32 {
     case resolution = 2
     case fps = 3
     case bitrate = 4
+    case openDestination = 5
+    case url = 7
+    case streamKey = 8
+    case port = 9
     case streamingMode = 0x11
     case streaming = 0x12
 }
@@ -130,6 +136,63 @@ struct SonyCameraBitrate: Equatable {
     }
 }
 
+struct SonyCameraDestination: Equatable {
+    let url: String
+    let port: UInt16?
+    let streamKey: String
+
+    init(url: String, port: UInt16? = nil, streamKey: String) {
+        self.url = url
+        self.port = port
+        self.streamKey = streamKey
+    }
+
+    init?(customUrl: String, streamKey: String) {
+        guard var components = URLComponents(string: customUrl), components.host?.isEmpty == false else {
+            return nil
+        }
+        switch components.scheme {
+        case "rtmp", "rtmps":
+            self.init(url: customUrl, streamKey: streamKey)
+        case "srt":
+            guard let port = components.port.flatMap({ UInt16(exactly: $0) }) else {
+                return nil
+            }
+            let streamId = components.queryItems?.first { $0.name == "streamid" }?.value
+            components.port = nil
+            components.query = nil
+            guard let url = components.string else {
+                return nil
+            }
+            self.init(url: url, port: port, streamKey: streamKey.isEmpty ? streamId ?? "" : streamKey)
+        default:
+            return nil
+        }
+    }
+}
+
+func parseSonyCameraPort(body: Data) throws -> UInt16? {
+    let reader = ByteReader(data: body)
+    let isSet = try reader.readUInt8() == 2
+    let port = try reader.readUInt16()
+    return isSet ? port : nil
+}
+
+func packSonyCameraPort(_ port: UInt16) -> Data {
+    let writer = ByteWriter()
+    writer.writeUInt8(1)
+    writer.writeUInt16(port)
+    return writer.data
+}
+
+func parseSonyCameraIsWifiOn(data: Data) -> Bool? {
+    let data = Data(data)
+    guard data.count >= 5, data[0] == data.count - 1 else {
+        return nil
+    }
+    return data[4] == 2
+}
+
 struct SonyCameraStatus: Equatable {
     var streaming: Bool?
     var recording: Bool?
@@ -178,13 +241,4 @@ func parseSonyCameraPairingResult(data: Data) -> Bool? {
 
 func isSonyCamera(manufacturerData: Data) -> Bool {
     manufacturerData.starts(with: [0x2D, 0x01, 0x03, 0x00])
-}
-
-func isSonyCameraStreamingToMoblin(url: String, addresses: [String], port: UInt16) -> Bool {
-    guard let url = URL(string: url), url.scheme == "rtmp", let host = url.host() else {
-        return false
-    }
-    return addresses.contains(host)
-        && url.port ?? Int(DefaultTcpPorts.rtmpServer) == port
-        && url.path() == rtmpServerApp
 }
