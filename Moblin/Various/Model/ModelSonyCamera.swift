@@ -13,7 +13,7 @@ extension Model {
     func stopSonyCameraLiveStream(device: SettingsSonyCamera) {
         device.isStarted = false
         device.autoRestartStreamTimer.stop()
-        sonyCameraDevices[device.id]?.stopLiveStream()
+        sonyCameraDevices[device.id]?.stopLiveStream(turnOffStreamingMode: device.turnOffStreamingMode)
     }
 
     func readSonyCameraUrl(device: SettingsSonyCamera) {
@@ -42,7 +42,7 @@ extension Model {
         for (deviceId, sonyCameraDevice) in sonyCameraDevices
             where !database.sonyCameras.devices.contains(where: { $0.id == deviceId })
         {
-            sonyCameraDevice.stopLiveStream()
+            sonyCameraDevice.stopLiveStream(turnOffStreamingMode: true)
             sonyCameraDevices.removeValue(forKey: deviceId)
         }
         autoStartSonyCameras()
@@ -103,6 +103,7 @@ extension Model {
             return SonyCameraDestination(
                 url: "srt://\(address)",
                 port: stream.srtPort ?? database.srtlaServer.srtPort,
+                latency: device.srtLatency,
                 streamKey: stream.streamId
             )
         }
@@ -154,11 +155,6 @@ extension Model: SonyCameraDeviceDelegate {
             makeToast(
                 title: String(localized: "Pairing with \(device.name)"),
                 subTitle: String(localized: "Open the Bluetooth pairing screen on the camera")
-            )
-        case .waitingForWifiOff:
-            makeToast(
-                title: String(localized: "Turn off WiFi on \(device.name)"),
-                subTitle: String(localized: "The camera only accepts a new URL when its WiFi is off")
             )
         case .waitingForWifiOn:
             makeToast(

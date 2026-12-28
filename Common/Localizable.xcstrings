@@ -21534,6 +21534,16 @@
         }
       }
     },
+    "20 to 1000 milliseconds. 1000 ms by default." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "От 20 до 1000 миллисекунд. По умолчанию 1000 мс."
+          }
+        }
+      }
+    },
     "24 hours timeout" : {
       "localizations" : {
         "de" : {
@@ -178552,12 +178562,12 @@
         }
       }
     },
-    "Moblin writes the URL and stream key to the camera when you start the live stream. The camera only accepts a new URL when its WiFi is off, so Moblin asks you to turn it off and on again when the URL has changed.\n\nThe camera cannot stream when Remote Shooting is on in Cnct./Remote Sht. in its network menu." : {
+    "Moblin writes the URL and stream key to the camera when you start the live stream.\n\nThe camera cannot stream when Remote Shooting is on in Cnct./Remote Sht. in its network menu." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moblin записывает URL и ключ трансляции в камеру при запуске стрима. Камера принимает новый URL, только когда её Wi-Fi выключен, поэтому при смене URL Moblin попросит выключить его и включить снова.\n\nКамера не может стримить, пока в её сетевом меню Cnct./Remote Sht. включено Remote Shooting."
+            "value" : "Moblin записывает URL и ключ трансляции в камеру при запуске стрима.\n\nКамера не может стримить, пока в её сетевом меню Cnct./Remote Sht. включено Remote Shooting."
           }
         }
       }
@@ -302479,16 +302489,6 @@
         }
       }
     },
-    "The camera only accepts a new URL when its WiFi is off" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Камера принимает новый URL, только когда её Wi-Fi выключен"
-          }
-        }
-      }
-    },
     "The Camera preview quick button shows and hides the camera preview instantly, without the scene switch transition. Uses slightly more system resources." : {
       "localizations" : {
         "de" : {
@@ -319745,22 +319745,12 @@
         }
       }
     },
-    "Turn off WiFi on %@" : {
+    "Turn off streaming mode in the camera when stopping" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Выключите Wi-Fi на %@"
-          }
-        }
-      }
-    },
-    "Turn off WiFi on the camera" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выключите Wi-Fi на камере"
+            "value" : "Выключать режим стрима на камере при остановке"
           }
         }
       }

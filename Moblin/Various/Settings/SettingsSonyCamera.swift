@@ -88,11 +88,13 @@ class SettingsSonyCamera: Codable, Identifiable, ObservableObject, Named {
     @Published var serverAddress: String?
     @Published var customUrl: String = ""
     @Published var customStreamKey: String = ""
+    @Published var srtLatency: UInt16 = 1000
     @Published var writtenStreamKey: String?
     @Published var resolution: SettingsSonyCameraResolution = .r1080p
     @Published var fps: SettingsSonyCameraFps = .low
     @Published var bitrate: UInt32 = 6_000_000
     @Published var autoRestartStream: Bool = false
+    @Published var turnOffStreamingMode: Bool = true
     @Published var isStarted: Bool = false
     @Published var url: String = ""
     @Published var state: SonyCameraDeviceState?
@@ -114,11 +116,13 @@ class SettingsSonyCamera: Codable, Identifiable, ObservableObject, Named {
         case serverAddress
         case customUrl
         case customStreamKey
+        case srtLatency
         case writtenStreamKey
         case resolution
         case fps
         case bitrate
         case autoRestartStream
+        case turnOffStreamingMode
         case isStarted
         case url
     }
@@ -136,11 +140,13 @@ class SettingsSonyCamera: Codable, Identifiable, ObservableObject, Named {
         try container.encode(.serverAddress, serverAddress)
         try container.encode(.customUrl, customUrl)
         try container.encode(.customStreamKey, customStreamKey)
+        try container.encode(.srtLatency, srtLatency)
         try container.encode(.writtenStreamKey, writtenStreamKey)
         try container.encode(.resolution, resolution)
         try container.encode(.fps, fps)
         try container.encode(.bitrate, bitrate)
         try container.encode(.autoRestartStream, autoRestartStream)
+        try container.encode(.turnOffStreamingMode, turnOffStreamingMode)
         try container.encode(.isStarted, isStarted)
         try container.encode(.url, url)
     }
@@ -158,11 +164,13 @@ class SettingsSonyCamera: Codable, Identifiable, ObservableObject, Named {
         serverAddress = container.decode(.serverAddress, String?.self, nil)
         customUrl = container.decode(.customUrl, String.self, "")
         customStreamKey = container.decode(.customStreamKey, String.self, "")
+        srtLatency = container.decode(.srtLatency, UInt16.self, 1000)
         writtenStreamKey = container.decode(.writtenStreamKey, String?.self, nil)
         resolution = container.decode(.resolution, SettingsSonyCameraResolution.self, .r1080p)
         fps = container.decode(.fps, SettingsSonyCameraFps.self, .low)
         bitrate = container.decode(.bitrate, UInt32.self, 6_000_000)
         autoRestartStream = container.decode(.autoRestartStream, Bool.self, false)
+        turnOffStreamingMode = container.decode(.turnOffStreamingMode, Bool.self, true)
         isStarted = container.decode(.isStarted, Bool.self, false)
         url = container.decode(.url, String.self, "")
     }
@@ -180,7 +188,16 @@ class SettingsSonyCamera: Codable, Identifiable, ObservableObject, Named {
     }
 
     func customDestination() -> SonyCameraDestination? {
-        SonyCameraDestination(customUrl: customUrl, streamKey: customStreamKey)
+        SonyCameraDestination(customUrl: customUrl, latency: srtLatency, streamKey: customStreamKey)
+    }
+
+    func isSrt() -> Bool {
+        switch urlType {
+        case .server:
+            serverProtocol == .srt
+        case .custom:
+            customDestination()?.latency != nil
+        }
     }
 
     func streamSettings(destination: SonyCameraDestination) -> SonyCameraStreamSettings {
@@ -189,7 +206,8 @@ class SettingsSonyCamera: Codable, Identifiable, ObservableObject, Named {
             fps: fps,
             bitrate: bitrate,
             destination: destination,
-            writtenStreamKey: writtenStreamKey
+            writtenStreamKey: writtenStreamKey,
+            turnOffStreamingMode: turnOffStreamingMode
         )
     }
 }
