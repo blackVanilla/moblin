@@ -184,6 +184,7 @@ final class SonyCameraUsb: NSObject {
     private func run() async {
         do {
             try await connect()
+            logger.info("sony-camera-usb: Read \(properties.count) properties")
             setState(.connected)
             var nextPollTime = ContinuousClock.now
             while !Task.isCancelled {

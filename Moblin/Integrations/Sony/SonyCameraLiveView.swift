@@ -40,6 +40,7 @@ final class SonyCameraLiveViewDecoder {
 
     private func createImageBuffer(size: CGSize) -> CVPixelBuffer? {
         if pool == nil || self.size != size {
+            logger.info("sony-camera-usb: Video size \(Int(size.width))x\(Int(size.height))")
             let attributes: [NSString: AnyObject] = [
                 kCVPixelBufferPixelFormatTypeKey: NSNumber(
                     value: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
