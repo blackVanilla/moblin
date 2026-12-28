@@ -107,7 +107,7 @@ class SettingsVideoEffectShape: Codable, ObservableObject {
     @Published var borderWidth: Double = 0
     var borderColor: RgbColor = .init(red: 0, green: 0, blue: 0)
     @Published var borderColorColor: Color
-    @Published var cropEnabled: Bool = false
+    var cropEnabled: Bool = false
     var cropX: Double = 0.25
     var cropY: Double = 0.0
     var cropWidth: Double = 0.5
@@ -133,11 +133,6 @@ class SettingsVideoEffectShape: Codable, ObservableObject {
         try container.encode(.cornerRadius, cornerRadius)
         try container.encode(.borderWidth, borderWidth)
         try container.encode(.borderColor, borderColor)
-        try container.encode(.cropEnabled, cropEnabled)
-        try container.encode(.cropX, cropX)
-        try container.encode(.cropY, cropY)
-        try container.encode(.cropWidth, cropWidth)
-        try container.encode(.cropHeight, cropHeight)
     }
 
     required init(from decoder: any Decoder) throws {
@@ -160,12 +155,11 @@ class SettingsVideoEffectShape: Codable, ObservableObject {
                   red: Double(borderColor.red) / 255,
                   green: Double(borderColor.green) / 255,
                   blue: Double(borderColor.blue) / 255
-              ),
-              cropEnabled: cropEnabled,
-              cropX: cropX,
-              cropY: cropY,
-              cropWidth: cropWidth,
-              cropHeight: cropHeight)
+              ))
+    }
+
+    func layoutCrop() -> SettingsWidgetLayoutCrop {
+        .init(x: cropX, y: cropY, width: cropWidth, height: cropHeight)
     }
 }
 
@@ -675,10 +669,6 @@ enum SettingsAlignment: String, Codable, CaseIterable {
         self == .leftCenter || self == .rightCenter || self == .center
     }
 
-    func isHorizontalOrVerticalCenter() -> Bool {
-        isHorizontalCenter() || isVerticalCenter()
-    }
-
     func isTop() -> Bool {
         self == .topLeft || self == .topRight || self == .topCenter
     }
@@ -828,7 +818,7 @@ class SettingsWidgetText: Codable, ObservableObject {
     @Published var fontMonospacedDigits: Bool = false
     @Published var alignment: SettingsHorizontalAlignment = .leading
     @Published var horizontalAlignment: SettingsHorizontalAlignment = .leading
-    @Published var verticalAlignment: SettingsVerticalAlignment = .top
+    @Published private var verticalAlignment: SettingsVerticalAlignment = .top
     @Published var delay: Double = 0.0
     @Published var timers: [SettingsWidgetTextTimer] = []
     @Published var stopwatches: [SettingsWidgetTextStopwatch] = []
@@ -961,52 +951,6 @@ class SettingsWidgetText: Codable, ObservableObject {
     }
 }
 
-class SettingsWidgetCrop: Codable {
-    var sourceWidgetId: UUID = .init()
-    var x: Int = 0
-    var y: Int = 0
-    var width: Int = 200
-    var height: Int = 200
-
-    enum CodingKeys: CodingKey {
-        case sourceWidgetId
-        case x
-        case y
-        case width
-        case height
-    }
-
-    init() {}
-
-    func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(.sourceWidgetId, sourceWidgetId)
-        try container.encode(.x, x)
-        try container.encode(.y, y)
-        try container.encode(.width, width)
-        try container.encode(.height, height)
-    }
-
-    required init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        sourceWidgetId = container.decode(.sourceWidgetId, UUID.self, .init())
-        x = container.decode(.x, Int.self, 0)
-        y = container.decode(.y, Int.self, 0)
-        width = container.decode(.width, Int.self, 200)
-        height = container.decode(.height, Int.self, 200)
-    }
-
-    func clone() -> SettingsWidgetCrop {
-        let new = SettingsWidgetCrop()
-        new.sourceWidgetId = sourceWidgetId
-        new.x = x
-        new.y = y
-        new.width = width
-        new.height = height
-        return new
-    }
-}
-
 enum SettingsWidgetBrowserMode: String, Codable, CaseIterable {
     case periodicAudioAndVideo
     case audioAndVideoOnly
@@ -1024,10 +968,28 @@ enum SettingsWidgetBrowserMode: String, Codable, CaseIterable {
     }
 }
 
+enum SettingsWidgetBrowserSource: String, Codable, CaseIterable {
+    case url = "URL"
+    case files = "Files"
+
+    func toString() -> String {
+        switch self {
+        case .url:
+            String(localized: "URL")
+        case .files:
+            String(localized: "Files")
+        }
+    }
+}
+
 class SettingsWidgetBrowser: Codable, ObservableObject {
+    var id: UUID = .init()
+    @Published var source: SettingsWidgetBrowserSource = .url
     @Published var url: String = ""
+    @Published var fileName: String = ""
     @Published var width: Int = 500
     @Published var height: Int = 500
+    @Published var matchSceneSize: Bool = false
     @Published var mode: SettingsWidgetBrowserMode = .periodicAudioAndVideo
     @Published var baseFps: Float = 5.0
     @Published var styleSheet: String = ""
@@ -1038,9 +1000,13 @@ class SettingsWidgetBrowser: Codable, ObservableObject {
     init() {}
 
     enum CodingKeys: CodingKey {
+        case id
+        case source
         case url
+        case fileName
         case width
         case height
+        case matchSceneSize
         case audioOnly
         case mode
         case fps
@@ -1052,9 +1018,13 @@ class SettingsWidgetBrowser: Codable, ObservableObject {
 
     func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(.id, id)
+        try container.encode(.source, source)
         try container.encode(.url, url)
+        try container.encode(.fileName, fileName)
         try container.encode(.width, width)
         try container.encode(.height, height)
+        try container.encode(.matchSceneSize, matchSceneSize)
         try container.encode(.mode, mode)
         try container.encode(.fps, baseFps)
         try container.encode(.styleSheet, styleSheet)
@@ -1065,9 +1035,13 @@ class SettingsWidgetBrowser: Codable, ObservableObject {
 
     required init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = container.decode(.id, UUID.self, .init())
+        source = container.decode(.source, SettingsWidgetBrowserSource.self, .url)
         url = container.decode(.url, String.self, "")
+        fileName = container.decode(.fileName, String.self, "")
         width = container.decode(.width, Int.self, 500)
         height = container.decode(.height, Int.self, 500)
+        matchSceneSize = container.decode(.matchSceneSize, Bool.self, false)
         if let decodedMode = try? container.decode(SettingsWidgetBrowserMode.self, forKey: .mode) {
             mode = decodedMode
         } else {
@@ -1079,6 +1053,21 @@ class SettingsWidgetBrowser: Codable, ObservableObject {
         moblinAccess = container.decode(.moblinAccess, Bool.self, false)
         speechToText = container.decode(.speechToText, Bool.self, false)
         localOnly = container.decode(.localOnly, Bool.self, false)
+    }
+
+    func getRequest() -> URLRequest? {
+        switch source {
+        case .url:
+            guard let url = URL(string: url) else {
+                return nil
+            }
+            return URLRequest(url: url)
+        case .files:
+            guard !fileName.isEmpty else {
+                return nil
+            }
+            return URLRequest(url: makeBrowserFilesUrl(id: id))
+        }
     }
 }
 
@@ -1198,7 +1187,7 @@ class SettingsWidgetAlertsAlert: Codable, ObservableObject, @unchecked Sendable 
     @Published var mediaType: SettingsWidgetAlertsAlertMediaType = .gifAndSound
     @Published var imageId: UUID = .init()
     @Published var imageLoopCount: Int = 1
-    @Published var soundId: UUID = .init()
+    @Published var soundId: UUID? = .init()
     @Published var videoName: String = ""
     var textColor: RgbColor = .init(red: 255, green: 255, blue: 255)
     var accentColor: RgbColor = .init(red: 0xFD, green: 0xFB, blue: 0x67)
@@ -1261,7 +1250,7 @@ class SettingsWidgetAlertsAlert: Codable, ObservableObject, @unchecked Sendable 
         mediaType = container.decode(.mediaType, SettingsWidgetAlertsAlertMediaType.self, .gifAndSound)
         imageId = container.decode(.imageId, UUID.self, .init())
         imageLoopCount = container.decode(.imageLoopCount, Int.self, 1)
-        soundId = container.decode(.soundId, UUID.self, .init())
+        soundId = container.decode(.soundId, UUID?.self, .init())
         videoName = container.decode(.videoName, String.self, "")
         textColor = container.decode(.textColor, RgbColor.self, .init(red: 255, green: 255, blue: 255))
         accentColor = container.decode(.accentColor, RgbColor.self, .init(red: 0xFD, green: 0xFB, blue: 0x67))
@@ -1434,16 +1423,6 @@ class SettingsWidgetAlertsTwitch: Codable, ObservableObject {
         new.cheerBits = cheerBits.map { $0.clone() }
         return new
     }
-
-    func disableAll() {
-        follows.enabled = false
-        subscriptions.enabled = false
-        raids.enabled = false
-        cheers.enabled = false
-        for cheerBit in cheerBits {
-            cheerBit.alert.enabled = false
-        }
-    }
 }
 
 class SettingsWidgetAlertsKick: Codable, ObservableObject {
@@ -1494,16 +1473,6 @@ class SettingsWidgetAlertsKick: Codable, ObservableObject {
         new.kickGifts = kickGifts.map { $0.clone() }
         return new
     }
-
-    func disableAll() {
-        subscriptions.enabled = false
-        giftedSubscriptions.enabled = false
-        hosts.enabled = false
-        rewards.enabled = false
-        for kickGift in kickGifts {
-            kickGift.alert.enabled = false
-        }
-    }
 }
 
 class SettingsWidgetAlertsMoblinCloud: Codable, ObservableObject {
@@ -1529,10 +1498,6 @@ class SettingsWidgetAlertsMoblinCloud: Codable, ObservableObject {
         let new = SettingsWidgetAlertsMoblinCloud()
         new.tips = tips.clone()
         return new
-    }
-
-    func disableAll() {
-        tips.enabled = false
     }
 }
 
@@ -1606,12 +1571,6 @@ class SettingsWidgetAlertsChatBot: Codable, ObservableObject {
         }
         return new
     }
-
-    func disableAll() {
-        for command in commands {
-            command.alert.enabled = false
-        }
-    }
 }
 
 class SettingsWidgetAlertsSpeechToTextString: Codable, Identifiable {
@@ -1654,12 +1613,6 @@ class SettingsWidgetAlertsSpeechToText: Codable, ObservableObject {
         }
         return new
     }
-
-    func disableAll() {
-        for string in strings {
-            string.alert.enabled = false
-        }
-    }
 }
 
 class SettingsTtsMonster: Codable, ObservableObject {
@@ -1695,7 +1648,6 @@ class SettingsWidgetAlerts: Codable, ObservableObject {
     var moblinCloud: SettingsWidgetAlertsMoblinCloud = .init()
     var chatBot: SettingsWidgetAlertsChatBot = .init()
     var speechToText: SettingsWidgetAlertsSpeechToText = .init()
-    var quickButton: SettingsWidgetAlertsAlert = .init()
     var needsSubtitles: Bool = false
     var ai: SettingsOpenAi = .init(personality: aiPersonality)
     @Published var aiEnabled: Bool = false
@@ -1757,15 +1709,6 @@ class SettingsWidgetAlerts: Codable, ObservableObject {
         new.aiEnabled = aiEnabled
         new.ttsMonster = ttsMonster.clone()
         return new
-    }
-
-    func disableAll() {
-        twitch.disableAll()
-        kick.disableAll()
-        moblinCloud.disableAll()
-        chatBot.disableAll()
-        speechToText.disableAll()
-        quickButton.enabled = false
     }
 }
 
@@ -1831,8 +1774,10 @@ class SettingsWidgetVTuber: Codable, ObservableObject {
         case rtspCameraId
         case whipCameraId
         case whepCameraId
+        case mobcamCameraId
         case accsoonSeeMoCameraId
         case mediaPlayerCameraId
+        case screenCaptureCameraId
         case externalCameraId
         case externalCameraName
         case cameraPositionY
@@ -1899,8 +1844,10 @@ class SettingsWidgetPngTuber: Codable, ObservableObject {
         case rtspCameraId
         case whipCameraId
         case whepCameraId
+        case mobcamCameraId
         case accsoonSeeMoCameraId
         case mediaPlayerCameraId
+        case screenCaptureCameraId
         case externalCameraId
         case externalCameraName
         case modelName
@@ -1981,8 +1928,11 @@ class SettingsWidgetChat: Codable, ObservableObject {
     let nicknames: SettingsChatNicknames = .init()
     @Published var displayStyle: SettingsChatDisplayStyle = .internationalNameAndUsername
     @Published var sharedChatIcons: Bool = false
-    @Published var height: Float = 1
+    @Published var animatedEmotes: Bool = false
+    var heightToBeMigrated: Float = 1
     @Published var maximumNumberOfMessages: Int = 5
+    @Published var maximumAge: Int = 30
+    @Published var maximumAgeEnabled: Bool = false
 
     enum CodingKeys: CodingKey {
         case id
@@ -2000,8 +1950,11 @@ class SettingsWidgetChat: Codable, ObservableObject {
         case badges
         case displayStyle
         case sharedChatIcons
+        case animatedEmotes
         case height
         case maximumNumberOfMessages
+        case maximumAge
+        case maximumAgeEnabled
     }
 
     init() {}
@@ -2023,8 +1976,10 @@ class SettingsWidgetChat: Codable, ObservableObject {
         try container.encode(.badges, badges)
         try container.encode(.displayStyle, displayStyle)
         try container.encode(.sharedChatIcons, sharedChatIcons)
-        try container.encode(.height, height)
+        try container.encode(.animatedEmotes, animatedEmotes)
         try container.encode(.maximumNumberOfMessages, maximumNumberOfMessages)
+        try container.encode(.maximumAge, maximumAge)
+        try container.encode(.maximumAgeEnabled, maximumAgeEnabled)
     }
 
     required init(from decoder: any Decoder) throws {
@@ -2048,8 +2003,11 @@ class SettingsWidgetChat: Codable, ObservableObject {
         badges = container.decode(.badges, Bool.self, true)
         displayStyle = container.decode(.displayStyle, SettingsChatDisplayStyle.self, .internationalName)
         sharedChatIcons = container.decode(.sharedChatIcons, Bool.self, false)
-        height = container.decode(.height, Float.self, 1)
+        animatedEmotes = container.decode(.animatedEmotes, Bool.self, false)
+        heightToBeMigrated = container.decode(.height, Float.self, 1)
         maximumNumberOfMessages = container.decode(.maximumNumberOfMessages, Int.self, 5)
+        maximumAge = container.decode(.maximumAge, Int.self, 30)
+        maximumAgeEnabled = container.decode(.maximumAgeEnabled, Bool.self, false)
     }
 
     func update(other: SettingsWidgetChat) {
@@ -2070,8 +2028,10 @@ class SettingsWidgetChat: Codable, ObservableObject {
         badges = other.badges
         displayStyle = other.displayStyle
         sharedChatIcons = other.sharedChatIcons
-        height = other.height
+        animatedEmotes = other.animatedEmotes
         maximumNumberOfMessages = other.maximumNumberOfMessages
+        maximumAge = other.maximumAge
+        maximumAgeEnabled = other.maximumAgeEnabled
     }
 }
 
@@ -2149,6 +2109,7 @@ class SettingsWidgetWheelOfLuckOption: Codable, ObservableObject, Identifiable, 
         case gimbalMotion
         case macroId
         case streamDeckLayoutId
+        case soundId
     }
 
     init() {}
@@ -2165,6 +2126,7 @@ class SettingsWidgetWheelOfLuckOption: Codable, ObservableObject, Identifiable, 
         try container.encode(.gimbalMotion, functionData.gimbalMotion)
         try container.encode(.macroId, functionData.macroId)
         try container.encode(.streamDeckLayoutId, functionData.streamDeckLayoutId)
+        try container.encode(.soundId, functionData.soundId)
     }
 
     required init(from decoder: any Decoder) throws {
@@ -2179,6 +2141,7 @@ class SettingsWidgetWheelOfLuckOption: Codable, ObservableObject, Identifiable, 
         functionData.gimbalMotion = container.decode(.gimbalMotion, SettingsGimbalMotion.self, .kapow)
         functionData.macroId = container.decode(.macroId, UUID?.self, nil)
         functionData.streamDeckLayoutId = container.decode(.streamDeckLayoutId, UUID?.self, nil)
+        functionData.soundId = container.decode(.soundId, UUID?.self, nil)
     }
 }
 
@@ -2189,11 +2152,13 @@ class SettingsWidgetWheelOfLuck: Codable, ObservableObject {
     @Published var options: [SettingsWidgetWheelOfLuckOption] = []
     @Published var text: String = ""
     @Published var results: [WheelOfLuckSpinResult] = []
+    var layoutMigrated: Bool = true
 
     enum CodingKeys: CodingKey {
         case advanced
         case onlyShowWhenSpinning
         case options
+        case layoutMigrated
     }
 
     init() {}
@@ -2203,6 +2168,7 @@ class SettingsWidgetWheelOfLuck: Codable, ObservableObject {
         try container.encode(.advanced, advanced)
         try container.encode(.onlyShowWhenSpinning, onlyShowWhenSpinning)
         try container.encode(.options, options)
+        try container.encode(.layoutMigrated, layoutMigrated)
     }
 
     required init(from decoder: any Decoder) throws {
@@ -2210,6 +2176,7 @@ class SettingsWidgetWheelOfLuck: Codable, ObservableObject {
         advanced = container.decode(.advanced, Bool.self, false)
         onlyShowWhenSpinning = container.decode(.onlyShowWhenSpinning, Bool.self, false)
         options = container.decode(.options, [SettingsWidgetWheelOfLuckOption].self, [])
+        layoutMigrated = container.decode(.layoutMigrated, Bool.self, false)
         updateText()
         updateTotalWeight()
     }
@@ -2259,8 +2226,8 @@ struct SettingsBingoCardSquare: Codable, Identifiable, Equatable {
 }
 
 class SettingsWidgetBingoCard: Codable, ObservableObject {
-    static let baseBackgroundColor = RgbColor.black.withOpacity(opacity: 0.75)
-    static let baseForegroundColor = RgbColor.white
+    private static let baseBackgroundColor = RgbColor.black.withOpacity(opacity: 0.75)
+    private static let baseForegroundColor = RgbColor.white
     var backgroundColor: RgbColor = baseBackgroundColor
     @Published var backgroundColorColor: Color = baseBackgroundColor.color()
     var foregroundColor: RgbColor = baseForegroundColor
@@ -2391,13 +2358,15 @@ enum PomodoroBreakIcon: String, Codable, CaseIterable {
 }
 
 class SettingsWidgetPomodoroTimer: Codable, ObservableObject {
-    static let baseBackgroundColor = RgbColor.black.withOpacity(opacity: 0.75)
-    static let baseForegroundColor = RgbColor.white
-    static let baseFocusColor = RgbColor(red: 122, green: 181, blue: 255)
-    static let baseBreakColor = RgbColor(red: 103, green: 208, blue: 69)
+    private static let baseBackgroundColor = RgbColor.black.withOpacity(opacity: 0.75)
+    private static let baseForegroundColor = RgbColor.white
+    private static let baseFocusColor = RgbColor(red: 122, green: 181, blue: 255)
+    private static let baseBreakColor = RgbColor(red: 103, green: 208, blue: 69)
+    static let heightToSideRatio = 0.42
     @Published var focusDuration: Int = 30
     @Published var breakDuration: Int = 5
-    @Published var width: Double = 1.6
+    var widthToBeMigrated: Double = 1.6
+    var layoutMigrated: Bool = true
     @Published var focusName: String = "Focus"
     @Published var breakName: String = "Break"
     @Published var focusIcon: PomodoroFocusIcon = .sun
@@ -2436,6 +2405,7 @@ class SettingsWidgetPomodoroTimer: Codable, ObservableObject {
         case breakToFocusSoundId
         case focusToBreakChatMessage
         case breakToFocusChatMessage
+        case layoutMigrated
     }
 
     init() {}
@@ -2444,7 +2414,6 @@ class SettingsWidgetPomodoroTimer: Codable, ObservableObject {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(.focusDuration, focusDuration)
         try container.encode(.breakDuration, breakDuration)
-        try container.encode(.width, width)
         try container.encode(.focusName, focusName)
         try container.encode(.breakName, breakName)
         try container.encode(.focusIcon, focusIcon)
@@ -2457,13 +2426,14 @@ class SettingsWidgetPomodoroTimer: Codable, ObservableObject {
         try container.encode(.breakToFocusSoundId, breakToFocusSoundId)
         try container.encode(.focusToBreakChatMessage, focusToBreakChatMessage)
         try container.encode(.breakToFocusChatMessage, breakToFocusChatMessage)
+        try container.encode(.layoutMigrated, layoutMigrated)
     }
 
     required init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         focusDuration = container.decode(.focusDuration, Int.self, 30)
         breakDuration = container.decode(.breakDuration, Int.self, 5)
-        width = container.decode(.width, Double.self, 1.6)
+        widthToBeMigrated = container.decode(.width, Double.self, 1.6)
         focusName = container.decode(.focusName, String.self, "Focus")
         breakName = container.decode(.breakName, String.self, "Break")
         focusIcon = container.decode(.focusIcon, PomodoroFocusIcon.self, .sun)
@@ -2480,6 +2450,7 @@ class SettingsWidgetPomodoroTimer: Codable, ObservableObject {
         breakToFocusSoundId = container.decode(.breakToFocusSoundId, UUID?.self, nil)
         focusToBreakChatMessage = container.decode(.focusToBreakChatMessage, String.self, "")
         breakToFocusChatMessage = container.decode(.breakToFocusChatMessage, String.self, "")
+        layoutMigrated = container.decode(.layoutMigrated, Bool.self, false)
         secondsRemaining = focusDuration * 60
     }
 
@@ -2580,7 +2551,6 @@ class SettingsWidget: Codable, Identifiable, Equatable, ObservableObject, Named,
     @Published var type: SettingsWidgetType = .text
     var text: SettingsWidgetText = .init()
     var browser: SettingsWidgetBrowser = .init()
-    var crop: SettingsWidgetCrop = .init()
     var map: SettingsWidgetMap = .init()
     var scene: SettingsWidgetScene = .init()
     var qrCode: SettingsWidgetQrCode = .init()
@@ -2613,7 +2583,6 @@ class SettingsWidget: Codable, Identifiable, Equatable, ObservableObject, Named,
         case type
         case text
         case browser
-        case crop
         case map
         case scene
         case qrCode
@@ -2643,8 +2612,6 @@ class SettingsWidget: Codable, Identifiable, Equatable, ObservableObject, Named,
             try container.encode(.text, text)
         case .browser:
             try container.encode(.browser, browser)
-        case .crop:
-            try container.encode(.crop, crop)
         case .map:
             try container.encode(.map, map)
         case .scene:
@@ -2689,7 +2656,6 @@ class SettingsWidget: Codable, Identifiable, Equatable, ObservableObject, Named,
         type = container.decode(.type, SettingsWidgetType.self, .text)
         text = container.decode(.text, SettingsWidgetText.self, .init())
         browser = container.decode(.browser, SettingsWidgetBrowser.self, .init())
-        crop = container.decode(.crop, SettingsWidgetCrop.self, .init())
         map = container.decode(.map, SettingsWidgetMap.self, .init())
         scene = container.decode(.scene, SettingsWidgetScene.self, .init())
         qrCode = container.decode(.qrCode, SettingsWidgetQrCode.self, .init())
@@ -2763,12 +2729,41 @@ class SettingsWidget: Codable, Identifiable, Equatable, ObservableObject, Named,
         type.image()
     }
 
+    func getVideoSource() -> SettingsVideoSource? {
+        switch type {
+        case .videoSource:
+            videoSource.videoSource
+        case .vTuber:
+            vTuber.videoSource
+        case .pngTuber:
+            pngTuber.videoSource
+        default:
+            nil
+        }
+    }
+
+    func hasQuickButtonControls() -> Bool {
+        switch type {
+        case .text:
+            !text.timers.isEmpty
+                || !text.stopwatches.isEmpty
+                || !text.checkboxes.isEmpty
+                || !text.ratings.isEmpty
+                || !text.lapTimes.isEmpty
+        case .scoreboard:
+            [.generic, .padel].contains(scoreboard.sport)
+        case .wheelOfLuck, .bingoCard, .pomodoroTimer:
+            true
+        default:
+            false
+        }
+    }
+
     func hasPosition() -> Bool {
         [
             .image,
             .browser,
             .text,
-            .crop,
             .map,
             .qrCode,
             .alerts,
@@ -2787,10 +2782,12 @@ class SettingsWidget: Codable, Identifiable, Equatable, ObservableObject, Named,
     }
 
     func hasSize() -> Bool {
-        [
-            .image,
+        if isBrowserWithSceneSize() {
+            return false
+        }
+        return [
             .browser,
-            .crop,
+            .image,
             .map,
             .qrCode,
             .videoSource,
@@ -2800,9 +2797,16 @@ class SettingsWidget: Codable, Identifiable, Equatable, ObservableObject, Named,
             .chatEmoteCombo,
             .slideshow,
             .bingoCard,
-            .pomodoroTimer,
             .scoreboard,
+            .wheelOfLuck,
         ].contains(type)
+    }
+
+    func hasWidthAndHeight() -> Bool {
+        if isBrowserWithSceneSize() {
+            return true
+        }
+        return [.chat, .pomodoroTimer].contains(type)
     }
 
     func hasAlignment() -> Bool {
@@ -2810,7 +2814,6 @@ class SettingsWidget: Codable, Identifiable, Equatable, ObservableObject, Named,
             .image,
             .browser,
             .text,
-            .crop,
             .map,
             .qrCode,
             .alerts,
@@ -2827,32 +2830,67 @@ class SettingsWidget: Codable, Identifiable, Equatable, ObservableObject, Named,
             .pomodoroTimer,
         ].contains(type)
     }
+
+    func hasCrop() -> Bool {
+        [.image, .browser, .map, .qrCode, .videoSource, .snapshot].contains(type)
+    }
+
+    private func isBrowserWithSceneSize() -> Bool {
+        type == .browser && browser.matchSceneSize
+    }
 }
+
+struct SettingsWidgetLayoutCrop: Equatable {
+    var x: Double = 0.0
+    var y: Double = 0.0
+    var width: Double = 1.0
+    var height: Double = 1.0
+
+    func isFull() -> Bool {
+        self == .init()
+    }
+
+    func region(_ region: CGRect) -> CGRect {
+        CGRect(x: region.minX + x * region.width,
+               y: region.minY + y * region.height,
+               width: width * region.width,
+               height: height * region.height)
+    }
+
+    func cropped(_ crop: SettingsWidgetLayoutCrop) -> SettingsWidgetLayoutCrop {
+        .init(x: x + crop.x * width,
+              y: y + crop.y * height,
+              width: crop.width * width,
+              height: crop.height * height)
+    }
+
+    func mirrored() -> SettingsWidgetLayoutCrop {
+        .init(x: 1 - x - width, y: y, width: width, height: height)
+    }
+}
+
+let widgetLayoutWidthAndHeightRange: ClosedRange<Double> = 1 ... 100
 
 struct SettingsWidgetLayout: Equatable {
     var x: Double = 0.0
-    var xString: String = "0.0"
     var y: Double = 0.0
-    var yString: String = "0.0"
     var size: Double = 100.0
-    var sizeString: String = "100.0"
+    var width: Double = 100.0
+    var height: Double = 100.0
     var alignment: SettingsAlignment = .topLeft
-    var positioningLock: Bool = false
-
-    mutating func updateXString() {
-        xString = String(x)
-    }
-
-    mutating func updateYString() {
-        yString = String(y)
-    }
-
-    mutating func updateSizeString() {
-        sizeString = String(size)
-    }
+    var crop: SettingsWidgetLayoutCrop = .init()
 
     func extent() -> CGRect {
         .init(x: x, y: y, width: size, height: size)
+    }
+
+    mutating func resetCenterOffsets() {
+        if alignment.isHorizontalCenter() {
+            x = 0
+        }
+        if alignment.isVerticalCenter() {
+            y = 0
+        }
     }
 }
 
@@ -2864,6 +2902,8 @@ class SettingsSceneWidget: Codable, Identifiable, Equatable, ObservableObject, @
     var id: UUID = .init()
     @Published var widgetId: UUID
     @Published var layout: SettingsWidgetLayout = .init()
+    var centerOffsetMigrated: Bool = true
+    var widthAndHeightMigrated: Bool = true
 
     init(widgetId: UUID) {
         self.widgetId = widgetId
@@ -2884,6 +2924,7 @@ class SettingsSceneWidget: Codable, Identifiable, Equatable, ObservableObject, @
             layout.alignment = .topRight
         case .chat:
             layout.alignment = .bottomLeft
+            layout.width = 20
         case .chatEmoteCombo:
             layout.x = 2
             layout.y = 25
@@ -2905,6 +2946,7 @@ class SettingsSceneWidget: Codable, Identifiable, Equatable, ObservableObject, @
             layout.alignment = .topRight
             layout.x = 1.3
             layout.y = 31
+            layout.size = 37
         case .bingoCard:
             layout.alignment = .topRight
             layout.x = 1.3
@@ -2914,13 +2956,11 @@ class SettingsSceneWidget: Codable, Identifiable, Equatable, ObservableObject, @
             layout.alignment = .topRight
             layout.x = 0.78
             layout.y = 1.388
-            layout.size = 20
+            layout.width = 18
+            layout.height = 8.4
         default:
             break
         }
-        layout.updateXString()
-        layout.updateYString()
-        layout.updateSizeString()
     }
 
     enum CodingKeys: CodingKey {
@@ -2929,8 +2969,15 @@ class SettingsSceneWidget: Codable, Identifiable, Equatable, ObservableObject, @
         case x
         case y
         case size
+        case width
+        case height
         case alignment
-        case positioningLock
+        case cropX
+        case cropY
+        case cropWidth
+        case cropHeight
+        case centerOffsetMigrated
+        case widthAndHeightMigrated
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -2940,8 +2987,15 @@ class SettingsSceneWidget: Codable, Identifiable, Equatable, ObservableObject, @
         try container.encode(.x, layout.x)
         try container.encode(.y, layout.y)
         try container.encode(.size, layout.size)
+        try container.encode(.width, layout.width)
+        try container.encode(.height, layout.height)
         try container.encode(.alignment, layout.alignment)
-        try container.encode(.positioningLock, layout.positioningLock)
+        try container.encode(.cropX, layout.crop.x)
+        try container.encode(.cropY, layout.crop.y)
+        try container.encode(.cropWidth, layout.crop.width)
+        try container.encode(.cropHeight, layout.crop.height)
+        try container.encode(.centerOffsetMigrated, centerOffsetMigrated)
+        try container.encode(.widthAndHeightMigrated, widthAndHeightMigrated)
     }
 
     required init(from decoder: any Decoder) throws {
@@ -2949,13 +3003,21 @@ class SettingsSceneWidget: Codable, Identifiable, Equatable, ObservableObject, @
         widgetId = container.decode(.widgetId, UUID.self, .init())
         id = container.decode(.id, UUID.self, .init())
         layout.x = container.decode(.x, Double.self, 0.0)
-        layout.updateXString()
         layout.y = container.decode(.y, Double.self, 0.0)
-        layout.updateYString()
         layout.size = container.decode(.size, Double.self, 100.0)
-        layout.updateSizeString()
+        layout.width = container.decode(.width, Double.self, 100.0)
+        layout.height = container.decode(.height, Double.self, 100.0)
         layout.alignment = container.decode(.alignment, SettingsAlignment.self, .topLeft)
-        layout.positioningLock = container.decode(.positioningLock, Bool.self, false)
+        layout.crop.x = container.decode(.cropX, Double.self, 0.0)
+        layout.crop.y = container.decode(.cropY, Double.self, 0.0)
+        layout.crop.width = container.decode(.cropWidth, Double.self, 1.0)
+        layout.crop.height = container.decode(.cropHeight, Double.self, 1.0)
+        centerOffsetMigrated = container.decode(.centerOffsetMigrated, Bool.self, false)
+        widthAndHeightMigrated = container.decode(.widthAndHeightMigrated, Bool.self, false)
+        if !centerOffsetMigrated {
+            layout.resetCenterOffsets()
+            centerOffsetMigrated = true
+        }
     }
 
     func clone() -> SettingsSceneWidget {
@@ -2976,6 +3038,7 @@ enum SettingsSceneCameraPosition: String, Codable, CaseIterable {
     case rtsp = "RTSP"
     case whip = "WHIP"
     case whep = "WHEP"
+    case mobcam = "Mobcam"
     case mediaPlayer = "Media player"
     case screenCapture = "Screen capture"
     case accsoonSeeMo = "Accsoon SeeMo"
@@ -3013,8 +3076,10 @@ protocol SettingsVideoSourceCodingKeys: CodingKey {
     static var rtspCameraId: Self { get }
     static var whipCameraId: Self { get }
     static var whepCameraId: Self { get }
+    static var mobcamCameraId: Self { get }
     static var accsoonSeeMoCameraId: Self { get }
     static var mediaPlayerCameraId: Self { get }
+    static var screenCaptureCameraId: Self { get }
     static var externalCameraId: Self { get }
     static var externalCameraName: Self { get }
 }
@@ -3030,10 +3095,12 @@ struct SettingsVideoSource {
     var rtspCameraId: UUID = .init()
     var whipCameraId: UUID = .init()
     var whepCameraId: UUID = .init()
+    var mobcamCameraId: UUID = .init()
     var accsoonSeeMoCameraId: UUID = .init()
     var mediaPlayerCameraId: UUID = .init()
+    var screenCaptureCameraId: UUID = defaultScreenCaptureCameraId
     var externalCameraId: CameraId = ""
-    var externalCameraName: String = ""
+    private var externalCameraName: String = ""
 
     init() {}
 
@@ -3050,8 +3117,12 @@ struct SettingsVideoSource {
         rtspCameraId = container.decode(.rtspCameraId, UUID.self, .init())
         whipCameraId = container.decode(.whipCameraId, UUID.self, .init())
         whepCameraId = container.decode(.whepCameraId, UUID.self, .init())
+        mobcamCameraId = container.decode(.mobcamCameraId, UUID.self, .init())
         accsoonSeeMoCameraId = container.decode(.accsoonSeeMoCameraId, UUID.self, .init())
         mediaPlayerCameraId = container.decode(.mediaPlayerCameraId, UUID.self, .init())
+        screenCaptureCameraId = container.decode(.screenCaptureCameraId,
+                                                 UUID.self,
+                                                 defaultScreenCaptureCameraId)
         externalCameraId = container.decode(.externalCameraId, String.self, "")
         externalCameraName = container.decode(.externalCameraName, String.self, "")
     }
@@ -3077,14 +3148,18 @@ struct SettingsVideoSource {
             try container.encode(.whipCameraId, whipCameraId)
         case .whep:
             try container.encode(.whepCameraId, whepCameraId)
+        case .mobcam:
+            try container.encode(.mobcamCameraId, mobcamCameraId)
         case .mediaPlayer:
             try container.encode(.mediaPlayerCameraId, mediaPlayerCameraId)
         case .external:
             try container.encode(.externalCameraId, externalCameraId)
             try container.encode(.externalCameraName, externalCameraName)
+        case .screenCapture:
+            try container.encode(.screenCaptureCameraId, screenCaptureCameraId)
         case .accsoonSeeMo:
             try container.encode(.accsoonSeeMoCameraId, accsoonSeeMoCameraId)
-        case .screenCapture, .backTripleLowEnergy, .backDualLowEnergy, .backWideDualLowEnergy, .none:
+        case .backTripleLowEnergy, .backDualLowEnergy, .backWideDualLowEnergy, .none:
             break
         }
     }
@@ -3111,10 +3186,12 @@ struct SettingsVideoSource {
             .whip(id: whipCameraId)
         case .whep:
             .whep(id: whepCameraId)
+        case .mobcam:
+            .mobcam(id: mobcamCameraId)
         case .mediaPlayer:
             .mediaPlayer(id: mediaPlayerCameraId)
         case .screenCapture:
-            .screenCapture
+            .screenCapture(id: screenCaptureCameraId)
         case .accsoonSeeMo:
             .accsoonSeeMo(id: accsoonSeeMoCameraId)
         case .backTripleLowEnergy:
@@ -3157,6 +3234,9 @@ struct SettingsVideoSource {
         case let .whep(id: id):
             cameraPosition = .whep
             whepCameraId = id
+        case let .mobcam(id: id):
+            cameraPosition = .mobcam
+            mobcamCameraId = id
         case let .mediaPlayer(id: id):
             cameraPosition = .mediaPlayer
             mediaPlayerCameraId = id
@@ -3164,8 +3244,9 @@ struct SettingsVideoSource {
             cameraPosition = .external
             externalCameraId = id
             externalCameraName = name
-        case .screenCapture:
+        case let .screenCapture(id: id):
             cameraPosition = .screenCapture
+            screenCaptureCameraId = id
         case let .accsoonSeeMo(id: id):
             cameraPosition = .accsoonSeeMo
             accsoonSeeMoCameraId = id
@@ -3212,6 +3293,35 @@ struct SettingsVideoSource {
         }
     }
 
+    func getBufferedCameraId() -> UUID? {
+        switch cameraPosition {
+        case .rtmp:
+            rtmpCameraId
+        case .srtla:
+            srtlaCameraId
+        case .srtClient:
+            srtClientCameraId
+        case .rist:
+            ristCameraId
+        case .rtsp:
+            rtspCameraId
+        case .whip:
+            whipCameraId
+        case .whep:
+            whepCameraId
+        case .mobcam:
+            mobcamCameraId
+        case .accsoonSeeMo:
+            accsoonSeeMoCameraId
+        case .mediaPlayer:
+            mediaPlayerCameraId
+        case .screenCapture:
+            screenCaptureCameraId
+        default:
+            nil
+        }
+    }
+
     func isNetwork(cameraId: UUID) -> Bool {
         switch cameraPosition {
         case .rtmp:
@@ -3228,6 +3338,8 @@ struct SettingsVideoSource {
             cameraId == whipCameraId
         case .whep:
             cameraId == whepCameraId
+        case .mobcam:
+            cameraId == mobcamCameraId
         case .accsoonSeeMo:
             cameraId == accsoonSeeMoCameraId
         default:
@@ -3247,6 +3359,7 @@ class SettingsWidgetVideoSource: Codable, ObservableObject {
     @Published var rotation: Double = 0.0
     @Published var trackFaceEnabled: Bool = false
     @Published var trackFaceZoom: Double = 0.75
+    @Published var faceEffectsEnabled: Bool = false
     @Published var mirror: Bool = false
     @Published var borderWidth: Double = 0
     var borderColor: RgbColor = .init(red: 0, green: 0, blue: 0)
@@ -3264,8 +3377,10 @@ class SettingsWidgetVideoSource: Codable, ObservableObject {
         case rtspCameraId
         case whipCameraId
         case whepCameraId
+        case mobcamCameraId
         case accsoonSeeMoCameraId
         case mediaPlayerCameraId
+        case screenCaptureCameraId
         case externalCameraId
         case externalCameraName
         case cropEnabled
@@ -3276,6 +3391,7 @@ class SettingsWidgetVideoSource: Codable, ObservableObject {
         case rotation
         case trackFaceEnabled
         case trackFaceZoom
+        case faceEffectsEnabled
         case mirror
         case borderWidth
         case borderColor
@@ -3297,6 +3413,7 @@ class SettingsWidgetVideoSource: Codable, ObservableObject {
         try container.encode(.rotation, rotation)
         try container.encode(.trackFaceEnabled, trackFaceEnabled)
         try container.encode(.trackFaceZoom, trackFaceZoom)
+        try container.encode(.faceEffectsEnabled, faceEffectsEnabled)
         try container.encode(.mirror, mirror)
         try container.encode(.borderWidth, borderWidth)
         try container.encode(.borderColor, borderColor)
@@ -3314,6 +3431,7 @@ class SettingsWidgetVideoSource: Codable, ObservableObject {
         rotation = container.decode(.rotation, Double.self, 0.0)
         trackFaceEnabled = container.decode(.trackFaceEnabled, Bool.self, false)
         trackFaceZoom = container.decode(.trackFaceZoom, Double.self, 0.75)
+        faceEffectsEnabled = container.decode(.faceEffectsEnabled, Bool.self, false)
         mirror = container.decode(.mirror, Bool.self, false)
         borderWidth = container.decode(.borderWidth, Double.self, 0)
         borderColor = container.decode(.borderColor, RgbColor.self, .init(red: 0, green: 0, blue: 0))
@@ -3324,7 +3442,8 @@ class SettingsWidgetVideoSource: Codable, ObservableObject {
         VideoSourceEffectSettings(rotation: rotation,
                                   trackFaceEnabled: trackFaceEnabled,
                                   trackFaceZoom: 1.5 + (1 - trackFaceZoom) * 4,
-                                  mirror: mirror)
+                                  mirror: mirror,
+                                  faceEffectsEnabled: faceEffectsEnabled)
     }
 
     func toCameraId() -> SettingsCameraId {
@@ -3488,7 +3607,7 @@ class SettingsWidgetPadelScoreboard: Codable, ObservableObject {
 }
 
 class SettingsWidgetGolfScoreboardPlayer: Codable, Identifiable, ObservableObject, @unchecked Sendable {
-    static let defaultScores = Array(repeating: -1, count: 18)
+    private static let defaultScores = Array(repeating: -1, count: 18)
     var id: UUID = .init()
     @Published var name: String = "Player"
     var scores: [Int] = defaultScores
@@ -3549,9 +3668,9 @@ class SettingsWidgetGolfScoreboardPlayer: Codable, Identifiable, ObservableObjec
 }
 
 class SettingsWidgetGolfScoreboard: Codable, ObservableObject {
-    static let defaultTitle = "⛳ Masters 2026"
-    static let defaultPars = [4, 4, 3, 4, 5, 4, 3, 4, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5]
-    static let defaultPlayers = [
+    private static let defaultTitle = "⛳ Masters 2026"
+    private static let defaultPars = [4, 4, 3, 4, 5, 4, 3, 4, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5]
+    private static let defaultPlayers = [
         SettingsWidgetGolfScoreboardPlayer(name: "Player 1"),
         SettingsWidgetGolfScoreboardPlayer(name: "Player 2"),
     ]
@@ -3625,7 +3744,7 @@ enum SettingsWidgetGenericScoreboardClockDirection: Codable, CaseIterable {
 
 class SettingsWidgetGenericScoreboard: Codable, ObservableObject {
     static let baseName = String(localized: "🇸🇪 Moblin")
-    static let baseTitle = "⚽️"
+    private static let baseTitle = "⚽️"
     @Published var home: String = baseName
     @Published var away: String = baseName
     @Published var title: String = baseTitle
@@ -3790,11 +3909,11 @@ class SettingsWidgetScoreboardClock: Codable, ObservableObject {
 
 class SettingsWidgetModularScoreboard: Codable, ObservableObject {
     static let baseName = String(localized: "🇸🇪 Moblin")
-    static let baseTitle = "⚽️"
-    static let baseHomeTextColor: RgbColor = .white
-    static let baseHomeBackgroundColor: RgbColor = .init(red: 11, green: 16, blue: 172)
-    static let baseAwayTextColor: RgbColor = .white
-    static let baseAwayBackgroundColor: RgbColor = .init(red: 220, green: 38, blue: 38)
+    private static let baseTitle = "⚽️"
+    private static let baseHomeTextColor: RgbColor = .white
+    private static let baseHomeBackgroundColor: RgbColor = .init(red: 11, green: 16, blue: 172)
+    private static let baseAwayTextColor: RgbColor = .white
+    private static let baseAwayBackgroundColor: RgbColor = .init(red: 220, green: 38, blue: 38)
     @Published var home: SettingsWidgetModularScoreboardTeam = createHomeTeam()
     @Published var away: SettingsWidgetModularScoreboardTeam = createAwayTeam()
     @Published var title: String = baseTitle
@@ -3899,9 +4018,9 @@ class SettingsWidgetModularScoreboard: Codable, ObservableObject {
 }
 
 class SettingsWidgetScoreboard: Codable, ObservableObject, @unchecked Sendable {
-    static let baseTextColor = RgbColor.white
-    static let basePrimaryBackgroundColor = RgbColor(red: 0x0B, green: 0x10, blue: 0xAC)
-    static let baseSecondaryBackgroundColor = RgbColor(red: 0, green: 3, blue: 0x5B)
+    private static let baseTextColor = RgbColor.white
+    private static let basePrimaryBackgroundColor = RgbColor(red: 0x0B, green: 0x10, blue: 0xAC)
+    private static let baseSecondaryBackgroundColor = RgbColor(red: 0, green: 3, blue: 0x5B)
     @Published var sport: SettingsWidgetScoreboardSport = .generic
     var textColor = baseTextColor
     @Published var textColorColor: Color = .clear
@@ -4027,7 +4146,6 @@ enum SettingsWidgetType: String, Codable, CaseIterable {
     case scoreboard = "Scoreboard"
     case wheelOfLuck = "Wheel of luck"
     case bingoCard = "Bingo card"
-    case crop = "Crop"
     case pomodoroTimer = "Pomodoro timer"
 
     func toString() -> String {
@@ -4066,8 +4184,6 @@ enum SettingsWidgetType: String, Codable, CaseIterable {
             String(localized: "Wheel of luck")
         case .bingoCard:
             String(localized: "Bingo card")
-        case .crop:
-            String(localized: "Crop")
         case .pomodoroTimer:
             String(localized: "Pomodoro timer")
         }
@@ -4081,8 +4197,6 @@ enum SettingsWidgetType: String, Codable, CaseIterable {
             "globe"
         case .text:
             "textformat"
-        case .crop:
-            "crop"
         case .map:
             "map"
         case .snapshot:
@@ -4156,8 +4270,6 @@ enum SettingsWidgetType: String, Codable, CaseIterable {
             String(
                 localized: "A scoreboard widget shows a sports scoreboard, controlled with an Apple Watch."
             )
-        case .crop:
-            String(localized: "A crop widget shows parts of a browser widget.")
         case .wheelOfLuck:
             String(localized: "A wheel of luck widget shows a wheel of luck that you can spin.")
         case .bingoCard:
@@ -4166,6 +4278,27 @@ enum SettingsWidgetType: String, Codable, CaseIterable {
             String(localized: "A Pomodoro timer widget shows a focus and break timer.")
         }
     }
+}
+
+enum SettingsSceneMicMode: String, Codable, CaseIterable {
+    case auto = "Auto"
+    case on = "On"
+    case off = "Off"
+
+    func toString() -> String {
+        switch self {
+        case .auto:
+            String(localized: "Auto")
+        case .on:
+            String(localized: "On")
+        case .off:
+            String(localized: "Off")
+        }
+    }
+}
+
+func isDefaultSceneMicMode(micId: String, mode: SettingsSceneMicMode) -> Bool {
+    mode == .auto || (micId == builtInSceneMicId && mode == .on)
 }
 
 class SettingsScene: Codable, Identifiable, Equatable, ObservableObject, Named {
@@ -4179,8 +4312,12 @@ class SettingsScene: Codable, Identifiable, Equatable, ObservableObject, Named {
     @Published var videoStabilizationMode: SettingsVideoStabilizationMode = .off
     @Published var overrideVideoStabilizationMode: Bool = false
     @Published var fillFrame: Bool = false
+    @Published var faceEffectsEnabled: Bool = true
     @Published var overrideMic: Bool = false
     @Published var micId: String = ""
+    @Published var overrideBuiltInMic: Bool = false
+    @Published var builtInMicId: String = ""
+    @Published var micModes: [String: SettingsSceneMicMode] = [:]
     @Published var quickSwitchGroup: Int?
     @Published var mirror: Bool = false
     var backgroundColor: RgbColor = defaultSegmentedPickerSelectedColor
@@ -4209,8 +4346,10 @@ class SettingsScene: Codable, Identifiable, Equatable, ObservableObject, Named {
         case rtspCameraId
         case whipCameraId
         case whepCameraId
+        case mobcamCameraId
         case accsoonSeeMoCameraId
         case mediaPlayerCameraId
+        case screenCaptureCameraId
         case externalCameraId
         case externalCameraName
         case widgets
@@ -4218,8 +4357,12 @@ class SettingsScene: Codable, Identifiable, Equatable, ObservableObject, Named {
         case videoStabilizationMode
         case overrideVideoStabilizationMode
         case fillFrame
+        case faceEffectsEnabled
         case overrideMic
         case micId
+        case overrideBuiltInMic
+        case builtInMicId
+        case micModes
         case quickSwitchGroup
         case mirror
         case backgroundColor
@@ -4236,8 +4379,12 @@ class SettingsScene: Codable, Identifiable, Equatable, ObservableObject, Named {
         try container.encode(.videoStabilizationMode, videoStabilizationMode)
         try container.encode(.overrideVideoStabilizationMode, overrideVideoStabilizationMode)
         try container.encode(.fillFrame, fillFrame)
+        try container.encode(.faceEffectsEnabled, faceEffectsEnabled)
         try container.encode(.overrideMic, overrideMic)
         try container.encode(.micId, micId)
+        try container.encode(.overrideBuiltInMic, overrideBuiltInMic)
+        try container.encode(.builtInMicId, builtInMicId)
+        try container.encode(.micModes, micModes)
         try container.encode(.quickSwitchGroup, quickSwitchGroup)
         try container.encode(.mirror, mirror)
         try container.encode(.backgroundColor, backgroundColor)
@@ -4258,8 +4405,12 @@ class SettingsScene: Codable, Identifiable, Equatable, ObservableObject, Named {
         )
         overrideVideoStabilizationMode = container.decode(.overrideVideoStabilizationMode, Bool.self, false)
         fillFrame = container.decode(.fillFrame, Bool.self, false)
+        faceEffectsEnabled = container.decode(.faceEffectsEnabled, Bool.self, true)
         overrideMic = container.decode(.overrideMic, Bool.self, false)
         micId = container.decode(.micId, String.self, "")
+        overrideBuiltInMic = container.decode(.overrideBuiltInMic, Bool.self, false)
+        builtInMicId = container.decode(.builtInMicId, String.self, "")
+        micModes = container.decode(.micModes, [String: SettingsSceneMicMode].self, [:])
         quickSwitchGroup = container.decode(.quickSwitchGroup, Int?.self, nil)
         mirror = container.decode(.mirror, Bool.self, false)
         backgroundColor = container.decode(
@@ -4281,8 +4432,12 @@ class SettingsScene: Codable, Identifiable, Equatable, ObservableObject, Named {
         new.videoStabilizationMode = videoStabilizationMode
         new.overrideVideoStabilizationMode = overrideVideoStabilizationMode
         new.fillFrame = fillFrame
+        new.faceEffectsEnabled = faceEffectsEnabled
         new.overrideMic = overrideMic
         new.micId = micId
+        new.overrideBuiltInMic = overrideBuiltInMic
+        new.builtInMicId = builtInMicId
+        new.micModes = micModes
         new.quickSwitchGroup = quickSwitchGroup
         new.mirror = mirror
         new.backgroundColor = backgroundColor
@@ -4296,6 +4451,15 @@ class SettingsScene: Codable, Identifiable, Equatable, ObservableObject, Named {
 
     func updateCameraId(settingsCameraId: SettingsCameraId) {
         videoSource.updateCameraId(settingsCameraId: settingsCameraId)
+    }
+
+    func getMicMode(mic: SettingsMicsMic) -> SettingsSceneMicMode {
+        micModes[mic.sceneMicId()] ?? .auto
+    }
+
+    func setMicMode(mic: SettingsMicsMic, mode: SettingsSceneMicMode) {
+        let micId = mic.sceneMicId()
+        micModes[micId] = isDefaultSceneMicMode(micId: micId, mode: mode) ? nil : mode
     }
 }
 

@@ -8,7 +8,6 @@ import GameController
 import HealthKit
 import MediaPlayer
 import PhotosUI
-import SDWebImageWebPCoder
 import StoreKit
 import SwiftUI
 import TrueTime
@@ -32,6 +31,7 @@ enum ShowingPanel {
     case luts
     case obs
     case sceneWidgets
+    case widgetControls
     case store
     case chat
     case djiDevices
@@ -43,6 +43,8 @@ enum ShowingPanel {
     case streamingButtonSettings
     case live
     case macros
+    case soundBoard
+    case reactions
 
     func buttonsBackgroundColor() -> Color {
         if self == .chat {
@@ -66,7 +68,7 @@ class Browser: Identifiable {
 
 let fallbackStream = SettingsStream(name: "Fallback")
 let flameRedMessage = String(localized: "🔥 Flame is red 🔥")
-let flameRedSubMessage = String(localized: "Your device is hot and may overheat.")
+private let flameRedSubMessage = String(localized: "Your device is hot and may overheat.")
 let unknownSad = String(localized: "Unknown 😢")
 let maxNotLoggedInToastCount = 10
 
@@ -206,6 +208,7 @@ class Ingests: ObservableObject {
     var rtsp: [RtspClient] = []
     var whip: WhipServer?
     var whep: [WhepClient] = []
+    var mobcam: [MobcamIngestClient] = []
     var accsoonSeeMo: AccsoonSeeMo?
     @Published var speedAndTotal = noValue
 }
@@ -297,13 +300,11 @@ class SystemMonitor: ObservableObject {
 
 @MainActor
 class StatusTopRight: ObservableObject {
-    @Published var browserWidgetsStatusChanged = false
     @Published var remoteControlOk = false
     @Published var remoteControlStatus = noValue
     @Published var moblinCloudOk = false
     @Published var moblinCloudStatus = noValue
     @Published var djiDevicesStatus = noValue
-    @Published var browserWidgetsStatus = noValue
     @Published var catPrinterStatus = noValue
     @Published var workoutDeviceStatus = noValue
     @Published var fixedHorizonStatus = noValue
@@ -435,6 +436,11 @@ class Snapshot: ObservableObject {
 }
 
 @MainActor
+class PanelState: ObservableObject {
+    @Published var searching = false
+}
+
+@MainActor
 class Orientation: ObservableObject {
     @Published var isPortrait: Bool = false
 }
@@ -496,6 +502,7 @@ final class Model: NSObject, ObservableObject {
     @Published var showModerationAuth = false
     @Published var presentingModeration = false
     @Published var presentingPredefinedMessages: Bool = false
+    var soundBoardPlayer: AudioPlayer?
     @Published var presentingSceneEditor: Bool = false
     @Published var presentingSettingsImportConfirmation = false
     var pendingSettingsImportAction: (() -> Void)?
@@ -548,6 +555,7 @@ final class Model: NSObject, ObservableObject {
     let externalDisplay = ExternalDisplay()
     let tesla = Tesla()
     let debugOverlay = DebugOverlayProvider()
+    let showTaps = ShowTaps()
     let stealthMode = StealthMode()
     let controlBar = ControlBar()
     var faceBackgroundImage: CIImage?
@@ -559,6 +567,8 @@ final class Model: NSObject, ObservableObject {
     let sceneEditor = SceneEditor()
     let sceneSelector = SceneSelector()
     let toast = Toast()
+    let macUpdate = MacUpdate()
+    let panelState = PanelState()
     let statusOther = StatusOther()
     let statusTopLeft = StatusTopLeft()
     let systemMonitor = SystemMonitor()
@@ -586,16 +596,17 @@ final class Model: NSObject, ObservableObject {
     var currentFps: Int?
     var currentResolution: String?
     var lowLightBoost = false
-    var showBackgroundStreamingDisabledToast = false
+    private var showBackgroundStreamingDisabledToast = false
     private var manualFocusMotionAttitude: CMAttitude?
     var streaming = false
-    var inServiceBackground = false
+    private var inServiceBackground = false
     var chatPhoneBackgroundAudioPlayer: AVAudioPlayer?
     #if !targetEnvironment(macCatalyst)
     nonisolated(unsafe) var liveActivity: Activity<LiveActivityAttributes>?
     #endif
     #if targetEnvironment(macCatalyst)
     var macStatusItem: MacStatusItem?
+    var macGlobalHotkeys: MacGlobalHotkeys?
     #endif
     var streamStartTime: ContinuousClock.Instant?
     var isRecorderRecording = false
@@ -603,6 +614,7 @@ final class Model: NSObject, ObservableObject {
     let recording = RecordingProvider()
     var streamUptime = StreamUptimeProvider()
     let audio = AudioProvider()
+    let audioMixerMeters = AudioMixerMeters()
     var inputGainObservation: NSKeyValueObservation?
     var settings = Settings()
     var twitchChat: TwitchChat?
@@ -673,6 +685,7 @@ final class Model: NSObject, ObservableObject {
     let alertMediaStorage = AlertMediaStorage()
     let vTuberStorage = VTuberStorage()
     let pngTuberStorage = PngTuberStorage()
+    let browserStorage = BrowserStorage()
     let reconnectTimer = MainTimer()
     let haptics = Haptics()
     var logId = 1
@@ -699,6 +712,7 @@ final class Model: NSObject, ObservableObject {
     var speechToText: SpeechToText?
     let twitchAuth = TwitchAuth()
     var twitchAuthOnComplete: ((_ accessToken: String) -> Void)?
+    let doinkAuth = DoinkAuth()
     var kickAuthOnComplete: ((_ accessToken: String) -> Void)?
     var twitchPlatformStatus: PlatformStatus = .unknown
     let twitchSearchCategoriesTimer = MainTimer()
@@ -721,14 +735,13 @@ final class Model: NSObject, ObservableObject {
     var remoteControlRelay: RemoteControlRelay?
     var remoteControlWeb: RemoteControlWeb?
     var moblinCloud: MoblinCloud?
-    var moblinCloudTipEffects: Deque<(String, String, URL)> = []
-    var moblinCloudTipEffectPlayer: AudioPlayer?
-    let moblinCloudTipEffectTimer = MainTimer()
+    let moblinCloudTipEffects = MoblinCloudTipEffects()
+    let moblinCloudMediaShare = MoblinCloudMediaShare()
+    let moblinCloudPlaces = MoblinCloudPlaces()
     var isRemoteControlAssistantRequestingPreview = false
     var isRemoteControlAssistantRequestingStatus = false
     var isRemoteControlAssistantRequestingStats = false
     var isRemoteControlWebRequestingPreview = false
-    var remoteControlAssistantRequestingStatusFilter: RemoteControlStartStatusFilter?
     var remoteControlAssistantRequestingStatsFilter = RemoteControlStartStatsFilter()
     var remoteControlAssistantPreviewUsers: Set<RemoteControlAssistantPreviewUser> = .init()
     var remoteControlAssistantStatusRequested: Bool = false
@@ -769,7 +782,7 @@ final class Model: NSObject, ObservableObject {
     var recordingThumbnailsCache: [String: Data] = [:]
     var latestLowBitrateTime = ContinuousClock.now
     // periphery:ignore
-    var bluetoothCentralManger: CBCentralManager?
+    private var bluetoothCentralManger: CBCentralManager?
     var sceneSettingsPanelScene = SettingsScene(name: "")
     var snapshotJobs: Deque<SnapshotJob> = []
     var discordSnapshotUploads: Deque<DiscordSnapshotUpload> = []
@@ -828,8 +841,7 @@ final class Model: NSObject, ObservableObject {
     var cameraManEffect = CameraManEffect(moveVertically: false, speed: 1, alwaysMove: false)
     var pollEffect: PollEffect?
     var fixedHorizonEffect = FixedHorizonEffect()
-    var glassesEffect: AlertsEffect?
-    var sparkleEffect: AlertsEffect?
+    let reactionEffect = ReactionEffect()
     var beautyEffect = BeautyEffect(fps: 30)
     var replayEffect: ReplayEffect?
     var locationManager = Location()
@@ -945,6 +957,7 @@ final class Model: NSObject, ObservableObject {
     private func isShowingPanelQuickButton(type: SettingsQuickButtonType) -> Bool {
         [
             .widgets,
+            .widgetControls,
             .luts,
             .chat,
             .mic,
@@ -957,6 +970,8 @@ final class Model: NSObject, ObservableObject {
             .autoSceneSwitcher,
             .live,
             .macros,
+            .soundBoard,
+            .reactions,
         ].contains(type)
     }
 
@@ -1144,6 +1159,7 @@ final class Model: NSObject, ObservableObject {
         let streamIds = database.streams.map(\.id)
         removeUnusedTwitchAccessTokensInKeychain(usedStreamIds: streamIds)
         removeUnusedKickAccessTokensInKeychain(usedStreamIds: streamIds)
+        removeUnusedDoinkAccessTokensInKeychain(usedStreamIds: streamIds)
         removeUnusedYouTubeAuthStatesInKeychain(usedStreamIds: streamIds)
     }
 
@@ -1179,8 +1195,7 @@ final class Model: NSObject, ObservableObject {
         updateScreenAutoOff()
         setDisplayPortrait(portrait: database.portrait)
         setBitrateDropFix()
-        let webPCoder = SDImageWebPCoder.shared
-        SDImageCodersManager.shared.addCoder(webPCoder)
+        removeSdWebImageCache()
         UIDevice.current.isBatteryMonitoringEnabled = true
         setupLogging()
         updateVideoSources()
@@ -1215,10 +1230,13 @@ final class Model: NSObject, ObservableObject {
         startPeriodicTimers()
         setupThermalState()
         setupMacStatusItem()
+        setupMacGlobalHotkeys()
+        setupMacUpdate()
         removeUnusedImages()
         removeUnusedAlertMedias()
         removeUnusedVTubers()
         removeUnusedPngTubers()
+        removeUnusedBrowserFiles()
         addObserver(UIDevice.orientationDidChangeNotification, #selector(handleOrientationDidChange))
         store.iconImage = database.iconImage
         Task {
@@ -1231,6 +1249,12 @@ final class Model: NSObject, ObservableObject {
         addObserver(UIApplication.willResignActiveNotification, #selector(handleApplicationDidChangeActive))
         addObserver(UIApplication.didBecomeActiveNotification, #selector(handleApplicationDidChangeActive))
         addObserver(AVAudioSession.routeChangeNotification, #selector(handleAudioRouteChange))
+        if #available(iOS 26, *) {
+            addObserver(
+                AVAudioSession.availableInputsChangeNotification,
+                #selector(handleAudioAvailableInputsChange)
+            )
+        }
         updateIsBluetoothAudioOutput()
         addObserver(
             UIApplication.didEnterBackgroundNotification,
@@ -1351,11 +1375,15 @@ final class Model: NSObject, ObservableObject {
         reloadRtspClient()
         reloadWhipServer()
         reloadWhepClient()
+        reloadMobcamClient()
         reloadAccsoonSeeMo()
     }
 
     @objc func handleApplicationDidChangeActive(notification: NSNotification) {
         isAppActive = notification.name == UIApplication.didBecomeActiveNotification
+        if isAppActive {
+            updateShowTaps()
+        }
         guard !isMac() else {
             return
         }
@@ -1374,7 +1402,7 @@ final class Model: NSObject, ObservableObject {
         startGForceManager(drawnWidgets: drawnWidgets)
     }
 
-    func startGForceManager(drawnWidgets: [SettingsWidget]) {
+    private func startGForceManager(drawnWidgets: [SettingsWidget]) {
         if isGForceManagerNeeded(drawnWidgets: drawnWidgets) {
             gForceManager?.start()
         } else {
@@ -1451,7 +1479,7 @@ final class Model: NSObject, ObservableObject {
         }
     }
 
-    func stopNtpClient() {
+    private func stopNtpClient() {
         logger.debug("Stopping NTP client")
         TrueTimeClient.sharedInstance.pause()
     }
@@ -1485,7 +1513,7 @@ final class Model: NSObject, ObservableObject {
         return false
     }
 
-    func startWeatherManager(drawnWidgets: [SettingsWidget]) {
+    private func startWeatherManager(drawnWidgets: [SettingsWidget]) {
         weatherManager.setEnabled(value: isWeatherNeeded(drawnWidgets: drawnWidgets))
         weatherManager.start()
     }
@@ -1519,7 +1547,7 @@ final class Model: NSObject, ObservableObject {
         return false
     }
 
-    func startGeographyManager(drawnWidgets: [SettingsWidget]) {
+    private func startGeographyManager(drawnWidgets: [SettingsWidget]) {
         geographyManager.setEnabled(value: isGeographyNeeded(drawnWidgets: drawnWidgets))
         geographyManager.start()
     }
@@ -1712,6 +1740,7 @@ final class Model: NSObject, ObservableObject {
         }
         stopLiveActivity()
         stopMacStatusItem()
+        stopMacGlobalHotkeys()
         writeFileLogToFile()
         flushFileLogToFile()
     }
@@ -1725,8 +1754,10 @@ final class Model: NSObject, ObservableObject {
         stopRtmpServer()
         stopSrtlaServer()
         stopSrtClient()
+        stopRistServer()
         stopRtspClient()
         stopWhepClient()
+        stopMobcamClient()
         stopWhipServer()
         stopAccsoonSeeMo()
         teardownAudioSession()
@@ -1798,7 +1829,7 @@ final class Model: NSObject, ObservableObject {
     }
 
     private func backgroundRunLevel() -> BackgroundRunLevel {
-        if (isLive || isRecording) && stream.backgroundStreaming {
+        if isLive || isRecording, stream.backgroundStreaming {
             return .full
         }
         if isLive || isRecording {
@@ -1906,7 +1937,6 @@ final class Model: NSObject, ObservableObject {
         updateLocation()
         updateObsSourceScreenshot()
         updateObsAudioVolume()
-        updateBrowserWidgetStatus()
         logStatus()
         updateDebugOverlay()
         updateDistance()
@@ -1980,7 +2010,7 @@ final class Model: NSObject, ObservableObject {
         writeFileLogToFile()
     }
 
-    func stopPeriodicTimers(keepChatRunning: Bool, keepBatteryLevelRunning: Bool) {
+    private func stopPeriodicTimers(keepChatRunning: Bool, keepBatteryLevelRunning: Bool) {
         periodicTimer20ms.stop()
         if !keepChatRunning {
             periodicTimer200ms.stop()
@@ -2025,6 +2055,13 @@ final class Model: NSObject, ObservableObject {
     private func updateCurrentSsid() {
         fetchCurrentWiFiSsid { ssid in
             self.currentWiFiSsid = ssid
+        }
+    }
+
+    private func removeSdWebImageCache() {
+        let directory = URL.cachesDirectory.appending(component: "com.hackemist.SDImageCache")
+        DispatchQueue.global().async {
+            try? FileManager.default.removeItem(at: directory)
         }
     }
 
@@ -2111,7 +2148,9 @@ final class Model: NSObject, ObservableObject {
         if database.alertsMediaGallery.allImages().first(where: { $0.id == alert.imageId }) == nil {
             alert.imageId = database.alertsMediaGallery.bundledImages[0].id
         }
-        if database.alertsMediaGallery.allSounds().first(where: { $0.id == alert.soundId }) == nil {
+        if let soundId = alert.soundId,
+           !database.alertsMediaGallery.allSounds().contains(where: { $0.id == soundId })
+        {
             alert.soundId = database.alertsMediaGallery.bundledSounds[0].id
         }
     }
@@ -2172,6 +2211,19 @@ final class Model: NSObject, ObservableObject {
         }
     }
 
+    private func removeUnusedBrowserFiles() {
+        for browserId in browserStorage.ids() {
+            var found = false
+            for widget in database.widgets where widget.browser.id == browserId {
+                found = true
+                break
+            }
+            if !found {
+                browserStorage.remove(id: browserId)
+            }
+        }
+    }
+
     func getAlertSoundUrl(soundId: UUID) -> URL? {
         if let bundledSound = database.alertsMediaGallery.bundledSounds.first(where: { $0.id == soundId }) {
             return Bundle.main.url(forResource: "Alerts.bundle/\(bundledSound.name)", withExtension: "mp3")
@@ -2186,7 +2238,7 @@ final class Model: NSObject, ObservableObject {
         return nil
     }
 
-    func setPoll(on: Bool) {
+    private func setPoll(on: Bool) {
         pollEnabled = on
         pollVotes = [0, 0, 0]
         if pollEnabled {
@@ -2196,7 +2248,7 @@ final class Model: NSObject, ObservableObject {
         }
     }
 
-    func togglePoll() {
+    private func togglePoll() {
         setPoll(on: !pollEnabled)
     }
 
@@ -2508,32 +2560,6 @@ final class Model: NSObject, ObservableObject {
         reloadChats()
     }
 
-    func updateBrowserWidgetStatus() {
-        if statusTopRight.browserWidgetsStatusChanged {
-            statusTopRight.browserWidgetsStatusChanged = false
-        }
-        var messages: [String] = []
-        for browser in browsers {
-            let progress = browser.browserEffect.progress
-            if browser.browserEffect.isLoaded {
-                messages.append("\(browser.browserEffect.host): \(progress)%")
-                if progress != 100 || browser.browserEffect.startLoadingTime + .seconds(5) > .now,
-                   !statusTopRight.browserWidgetsStatusChanged
-                {
-                    statusTopRight.browserWidgetsStatusChanged = true
-                }
-            }
-        }
-        let message: String = if messages.isEmpty {
-            noValue
-        } else {
-            messages.joined(separator: ", ")
-        }
-        if statusTopRight.browserWidgetsStatus != message {
-            statusTopRight.browserWidgetsStatus = message
-        }
-    }
-
     func reloadViewers() {
         statusTopLeft.numberOfViewersIconColor = .orange
         statusTopLeft.numberOfViewersCompact = noValue
@@ -2661,6 +2687,7 @@ final class Model: NSObject, ObservableObject {
         updateRtspIngestsSpeed(&anyServerEnabled, &speed, &total, &numberOfClients)
         updateWhipIngestsSpeed(&anyServerEnabled, &speed, &total, &numberOfClients)
         updateWhepIngestsSpeed(&anyServerEnabled, &speed, &total, &numberOfClients)
+        updateMobcamIngestsSpeed(&anyServerEnabled, &speed, &total, &numberOfClients)
         updateAccsoonSeeMoIngestsSpeed(&anyServerEnabled, &speed, &total, &numberOfClients)
         let message: String
         if anyServerEnabled {
@@ -2794,6 +2821,20 @@ final class Model: NSObject, ObservableObject {
         }
     }
 
+    private func updateMobcamIngestsSpeed(_ anyServerEnabled: inout Bool,
+                                          _ speed: inout UInt64,
+                                          _ total: inout UInt64,
+                                          _ numberOfClients: inout Int)
+    {
+        for client in ingests.mobcam {
+            let stats = client.updateStats()
+            total += stats.total
+            speed += stats.speed
+            numberOfClients += 1
+            anyServerEnabled = true
+        }
+    }
+
     private func updateAccsoonSeeMoIngestsSpeed(_ anyServerEnabled: inout Bool,
                                                 _ speed: inout UInt64,
                                                 _ total: inout UInt64,
@@ -2867,7 +2908,7 @@ final class Model: NSObject, ObservableObject {
                                            fillFrame: false,
                                            isLandscapeStreamAndPortraitUi: isLandscapeStreamAndPortraitUi(),
                                            forceSceneTransition: false,
-                                           macScreenCapture: false,
+                                           macScreenCaptures: [],
                                            attachPhotoShoot: false)
         media.attachCamera(params: params)
     }
@@ -2898,14 +2939,18 @@ final class Model: NSObject, ObservableObject {
 
     func getVideoMirroredOnStream(device: AVCaptureDevice) -> Bool {
         if device.position == .front {
-            return database.mirrorFrontCameraOnStream
+            return database.mirrorFrontCamera == .streamAndScreen
         }
         return false
     }
 
+    func isFrontCameraMirroredOnScreenOnly() -> Bool {
+        streamOverlay.isFrontCameraSelected && database.mirrorFrontCamera == .screenOnly
+    }
+
     private func getVideoMirroredOnScreen() -> Bool {
         if cameraPosition == .front {
-            return !database.mirrorFrontCameraOnStream
+            return database.mirrorFrontCamera == .screenOnly
         }
         return false
     }
@@ -3022,7 +3067,7 @@ final class Model: NSObject, ObservableObject {
             fillFrame: getFillFrame(scene: scene),
             isLandscapeStreamAndPortraitUi: isLandscapeStreamAndPortraitUi(),
             forceSceneTransition: database.forceSceneSwitchTransition,
-            macScreenCapture: sceneNeedsMacScreenCapture(scene: scene, resolver: resolver),
+            macScreenCaptures: sceneMacScreenCaptures(scene: scene, resolver: resolver),
             attachPhotoShoot: photoShootEnabled || database.alwaysAttachPhotoShoot
         )
         media.attachCamera(
@@ -3086,7 +3131,7 @@ final class Model: NSObject, ObservableObject {
             fillFrame: getFillFrame(scene: scene),
             isLandscapeStreamAndPortraitUi: isLandscapeStreamAndPortraitUi(),
             forceSceneTransition: database.forceSceneSwitchTransition,
-            macScreenCapture: sceneNeedsMacScreenCapture(scene: scene, resolver: resolver),
+            macScreenCaptures: sceneMacScreenCaptures(scene: scene, resolver: resolver),
             attachPhotoShoot: photoShootEnabled || database.alwaysAttachPhotoShoot,
             onSuccess: {
                 self.activatePhotoShoot()
@@ -3246,7 +3291,7 @@ final class Model: NSObject, ObservableObject {
     }
 
     func isShowingStatusViewers() -> Bool {
-        isLive && database.show.viewers && !statusTopLeft.streamingPlatformStatuses.isEmpty
+        database.show.viewers && !statusTopLeft.streamingPlatformStatuses.isEmpty
     }
 
     private func statusStreamText() -> String {
@@ -3319,6 +3364,7 @@ final class Model: NSObject, ObservableObject {
             || !ingests.rtsp.isEmpty
             || whipServerEnabled()
             || !ingests.whep.isEmpty
+            || !ingests.mobcam.isEmpty
             || !ingests.srt.isEmpty
             || ingests.accsoonSeeMo?.isAnyDeviceAttached() == true
     }
@@ -3363,10 +3409,6 @@ final class Model: NSObject, ObservableObject {
         stream.replay.enabled && !isChatPhone()
     }
 
-    func isShowingStatusBrowserWidgets() -> Bool {
-        database.show.browserWidgets && isStatusBrowserWidgetsActive() && !isChatPhone()
-    }
-
     func isShowingStatusCatPrinter() -> Bool {
         database.show.catPrinter && isAnyCatPrinterConfigured()
     }
@@ -3385,10 +3427,6 @@ final class Model: NSObject, ObservableObject {
         }
     }
 
-    func isStatusBrowserWidgetsActive() -> Bool {
-        !statusTopRight.browserWidgetsStatus.isEmpty && statusTopRight.browserWidgetsStatusChanged
-    }
-
     func isShowingStatusCpu() -> Bool {
         database.show.systemMonitor
     }
@@ -3397,63 +3435,62 @@ final class Model: NSObject, ObservableObject {
         database.face.blurFaces = on
         setFilterQuickButton(type: .blurFaces, on: on)
         updateFaceFilterSettings()
+        if on {
+            makeToastIfNoFaceEffectsVideoSource()
+        }
     }
 
     func toggleBlurFaces() {
         database.face.blurFaces.toggle()
         toggleFilterQuickButton(type: .blurFaces)
         updateFaceFilterSettings()
+        if database.face.blurFaces {
+            makeToastIfNoFaceEffectsVideoSource()
+        }
     }
 
     func toggleBlurText() {
         database.face.blurText.toggle()
         toggleFilterQuickButton(type: .blurText)
         updateFaceFilterSettings()
+        if database.face.blurText {
+            makeToastIfNoFaceEffectsVideoSource()
+        }
     }
 
     func setPrivacy(on: Bool) {
         database.face.blurBackground = on
         setFilterQuickButton(type: .privacy, on: on)
         updateFaceFilterSettings()
+        if on {
+            makeToastIfNoFaceEffectsVideoSource()
+        }
     }
 
     func togglePrivacy() {
         database.face.blurBackground.toggle()
         toggleFilterQuickButton(type: .privacy)
         updateFaceFilterSettings()
+        if database.face.blurBackground {
+            makeToastIfNoFaceEffectsVideoSource()
+        }
     }
 
     func setMoblinInMouth(on: Bool) {
         database.face.showMoblin = on
         setFilterQuickButton(type: .moblinInMouth, on: on)
         updateFaceFilterSettings()
+        if on {
+            makeToastIfNoFaceEffectsVideoSource()
+        }
     }
 
     func toggleMoblinInMouth() {
         database.face.showMoblin.toggle()
         toggleFilterQuickButton(type: .moblinInMouth)
         updateFaceFilterSettings()
-    }
-
-    func triggerGlasses() {
-        triggerQuickButtonEffect(type: .glasses, effect: glassesEffect, duration: 5.8)
-    }
-
-    func triggerSparkle() {
-        triggerQuickButtonEffect(type: .sparkle, effect: sparkleEffect, duration: 1.3)
-    }
-
-    private func triggerQuickButtonEffect(type: SettingsQuickButtonType,
-                                          effect: AlertsEffect?,
-                                          duration: Double)
-    {
-        guard getQuickButton(type: type)?.isOn == false else {
-            return
-        }
-        setQuickButton(type: type, isOn: true)
-        effect?.play(alert: .quickButton)
-        DispatchQueue.main.asyncAfter(deadline: .now() + duration) {
-            self.setQuickButton(type: type, isOn: false)
+        if database.face.showMoblin {
+            makeToastIfNoFaceEffectsVideoSource()
         }
     }
 
@@ -3493,7 +3530,7 @@ extension Model {
             videoSize: media.getCanvasSize(),
             size: drawOnStreamSize,
             lines: drawOnStream.lines,
-            mirror: streamOverlay.isFrontCameraSelected && !database.mirrorFrontCameraOnStream
+            mirror: isFrontCameraMirroredOnScreenOnly()
         )
         media.registerEffect(drawOnStreamEffect)
         drawOnStreamUpdateButtonState()
@@ -3505,7 +3542,7 @@ extension Model {
             videoSize: media.getCanvasSize(),
             size: drawOnStreamSize,
             lines: drawOnStream.lines,
-            mirror: streamOverlay.isFrontCameraSelected && !database.mirrorFrontCameraOnStream
+            mirror: isFrontCameraMirroredOnScreenOnly()
         )
         media.unregisterEffect(drawOnStreamEffect)
         drawOnStreamUpdateButtonState()
@@ -3520,7 +3557,7 @@ extension Model {
             videoSize: media.getCanvasSize(),
             size: drawOnStreamSize,
             lines: drawOnStream.lines,
-            mirror: streamOverlay.isFrontCameraSelected && !database.mirrorFrontCameraOnStream
+            mirror: isFrontCameraMirroredOnScreenOnly()
         )
         if drawOnStream.lines.isEmpty {
             media.unregisterEffect(drawOnStreamEffect)
@@ -3528,7 +3565,7 @@ extension Model {
         drawOnStreamUpdateButtonState()
     }
 
-    func drawOnStreamUpdateButtonState() {
+    private func drawOnStreamUpdateButtonState() {
         setQuickButton(type: .draw, isOn: showDrawOnStream || !drawOnStream.lines.isEmpty)
     }
 }
