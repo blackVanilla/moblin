@@ -15,7 +15,7 @@ private final class FakeCamera {
     var imageQuality: UInt8 = 2
     var bitrate: UInt16 = 60
     var isWifiOn = true
-    var isRemoteShootingOn = false
+    var streamingModeRefusalCode: UInt8?
     var isRejectingSettings = false
     var failingStarts = 0
     var isStreamingModeOn = false
@@ -100,8 +100,8 @@ private final class FakeConnection: SonyCameraConnection {
             notifications.append(pack(frame, body: Data([2, 0xBB, 0x23])))
         case .set:
             let type = try #require(SonyCameraTunnelSetType(rawValue: frame.type))
-            let accepted = try set(type, frame.body)
-            notifications.append(pack(frame, body: Data([accepted ? 0 : 1, accepted ? 0 : 1, 0, 0, 0])))
+            let code = try set(type, frame.body)
+            notifications.append(pack(frame, body: Data([code == 0 ? 0 : 1, code, 0, 0, 0])))
         case .notification:
             throw "Unexpected operation"
         }
@@ -139,22 +139,22 @@ private final class FakeConnection: SonyCameraConnection {
         }
     }
 
-    private func set(_ type: SonyCameraTunnelSetType, _ body: Data) throws -> Bool {
+    private func set(_ type: SonyCameraTunnelSetType, _ body: Data) throws -> UInt8 {
         camera.writes.append(type)
         switch type {
         case .imageQuality:
             guard !camera.isRejectingSettings else {
-                return false
+                return 1
             }
             camera.imageQuality = body[0]
         case .resolution, .fps, .bitrate:
             guard camera.imageQuality == sonyCameraCustomImageQuality else {
-                return false
+                return 1
             }
             setCustom(type, body)
         case .openDestination:
             guard !camera.isWifiOn else {
-                return false
+                return 1
             }
             isDestinationOpen = true
         case .url, .streamKey, .port, .latency:
@@ -163,14 +163,14 @@ private final class FakeConnection: SonyCameraConnection {
             }
             setDestination(type, body)
         case .streamingMode:
-            guard body[0] == sonyCameraOff || !(camera.isWifiOn && camera.isRemoteShootingOn) else {
-                return false
+            if body[0] == sonyCameraOn, let code = camera.streamingModeRefusalCode {
+                return code
             }
             camera.isStreamingModeOn = body[0] == sonyCameraOn
         case .streaming:
             startOrStop(isOn: body[0] == sonyCameraOn)
         }
-        return true
+        return 0
     }
 
     private func setCustom(_ type: SonyCameraTunnelSetType, _ body: Data) {
@@ -230,8 +230,8 @@ private final class User: SonyCameraDeviceDelegate {
         case .waitingForWifiOn:
             camera.isWifiOn = true
             camera.failingStarts = 2
-        case .waitingForRemoteShootingOff:
-            camera.isRemoteShootingOn = false
+        case .refusingToStream:
+            camera.streamingModeRefusalCode = nil
         default:
             break
         }
@@ -363,14 +363,15 @@ struct SonyCameraDeviceSuite {
         #expect(user.settingsRejectedCount == 1)
     }
 
-    @Test
-    func remoteShootingOn() async throws {
+    @Test(arguments: [(11, .noMemoryCard), (255, .remoteShooting), (7, .other(7))]
+        as [(UInt8, SonyCameraRefusalReason)])
+    func refusingToStream(code: UInt8, reason: SonyCameraRefusalReason) async throws {
         camera.url = url
-        camera.isRemoteShootingOn = true
+        camera.streamingModeRefusalCode = code
         device.startLiveStream(deviceId: UUID(), settings: settings)
         try await user.waitFor([.streaming, .failed])
         #expect(user.states.last == .streaming)
-        #expect(user.states.contains(.waitingForRemoteShootingOff))
+        #expect(user.states.contains(.refusingToStream(reason)))
     }
 
     @Test(arguments: [(true, false), (false, true)])

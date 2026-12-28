@@ -16,8 +16,8 @@ func formatSonyCameraState(_ state: SonyCameraDeviceState?) -> String {
         String(localized: "Turn off WiFi on the camera")
     case .waitingForWifiOn:
         String(localized: "Turn on WiFi on the camera")
-    case .waitingForRemoteShootingOff:
-        String(localized: "Check that Remote Shooting is off on the camera")
+    case let .refusingToStream(reason):
+        reason.toString()
     case .startingStream:
         String(localized: "Starting stream")
     case .streaming:

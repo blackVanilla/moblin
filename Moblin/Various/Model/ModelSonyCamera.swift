@@ -169,10 +169,10 @@ extension Model: SonyCameraDeviceDelegate {
                 title: String(localized: "Turn on WiFi on \(device.name)"),
                 subTitle: String(localized: "The live stream starts when the camera is connected")
             )
-        case .waitingForRemoteShootingOff:
+        case let .refusingToStream(reason):
             makeToast(
                 title: String(localized: "\(device.name) refuses to stream"),
-                subTitle: String(localized: "Check that Remote Shooting is off on the camera")
+                subTitle: reason.toString()
             )
         case .streaming:
             makeToast(title: String(localized: "\(device.name) is streaming"))

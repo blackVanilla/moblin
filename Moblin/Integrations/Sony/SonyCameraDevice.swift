@@ -10,10 +10,14 @@ private let maximumReconnectAttempts = 5
 private let silentStreamingModeAttempts = 20
 
 private struct SonyCameraRejectedError: Error, CustomStringConvertible {
-    let description: String
+    let type: SonyCameraTunnelSetType
+    let response: Data
+    var description: String {
+        "Sony camera rejected \(type) with \(response.hexString())"
+    }
 }
 
-enum SonyCameraDeviceState {
+enum SonyCameraDeviceState: Equatable {
     case idle
     case connecting
     case pairing
@@ -21,7 +25,7 @@ enum SonyCameraDeviceState {
     case configuring
     case waitingForWifiOff
     case waitingForWifiOn
-    case waitingForRemoteShootingOff
+    case refusingToStream(SonyCameraRefusalReason)
     case startingStream
     case streaming
     case stoppingStream
@@ -497,13 +501,16 @@ final class SonyCameraDevice {
             do {
                 try await set(.streamingMode, Data([sonyCameraOn]))
                 return
-            } catch {
+            } catch let error as SonyCameraRejectedError {
                 guard try await isWifiOn() else {
                     throw error
                 }
-                if attempt == silentStreamingModeAttempts {
+                let reason = SonyCameraRefusalReason(response: error.response)
+                if attempt >= (reason.isSpecific() ? 2 : silentStreamingModeAttempts),
+                   state != .refusingToStream(reason)
+                {
                     logger.info("sony-camera: Streaming mode not enabled: \(error)")
-                    setState(.waitingForRemoteShootingOff)
+                    setState(.refusingToStream(reason))
                 }
             }
             attempt += 1
@@ -581,9 +588,7 @@ final class SonyCameraDevice {
     private func set(_ type: SonyCameraTunnelSetType, _ body: Data) async throws {
         let response = try await send(.set, type.rawValue, body)
         guard response.first == 0 else {
-            throw SonyCameraRejectedError(
-                description: "Sony camera rejected \(type) with \(response.hexString())"
-            )
+            throw SonyCameraRejectedError(type: type, response: response)
         }
     }
 
