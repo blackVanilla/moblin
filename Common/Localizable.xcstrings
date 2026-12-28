@@ -69832,26 +69832,6 @@
         }
       }
     },
-    "Check the lens on the camera" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Проверьте объектив на камере"
-          }
-        }
-      }
-    },
-    "Check the memory card in the camera" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Проверьте карту памяти в камере"
-          }
-        }
-      }
-    },
     "Checkboxes" : {
       "localizations" : {
         "de" : {
@@ -146804,16 +146784,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "輸入到輸出聲道映射"
-          }
-        }
-      }
-    },
-    "Insert a memory card in the camera, or turn off Movie Rec During Streaming in its network menu" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Вставьте карту памяти в камеру или выключите Movie Rec During Streaming в её сетевом меню"
           }
         }
       }
@@ -302524,16 +302494,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "當傳輸中的封包數量高於此值時，碼率將快速下降。"
-          }
-        }
-      }
-    },
-    "The camera is too hot" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Камера перегрелась"
           }
         }
       }

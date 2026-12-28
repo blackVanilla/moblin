@@ -95,7 +95,10 @@ private final class FakeConnection: SonyCameraConnection {
         let frame = try SonyCameraTunnelFrame(data: data)
         switch frame.operation {
         case .get:
-            response = try pack(frame, body: get(#require(SonyCameraTunnelGetType(rawValue: frame.type))))
+            guard let type = SonyCameraTunnelGetType(rawValue: frame.type) else {
+                throw "Unknown ATT error"
+            }
+            response = pack(frame, body: get(type))
         case .open:
             notifications.append(pack(frame, body: Data([2, 0xBB, 0x23])))
         case .set:
@@ -168,6 +171,9 @@ private final class FakeConnection: SonyCameraConnection {
             }
             camera.isStreamingModeOn = body[0] == sonyCameraOn
         case .streaming:
+            guard camera.isStreamingModeOn else {
+                return 1
+            }
             startOrStop(isOn: body[0] == sonyCameraOn)
         }
         return 0
@@ -363,7 +369,7 @@ struct SonyCameraDeviceSuite {
         #expect(user.settingsRejectedCount == 1)
     }
 
-    @Test(arguments: [(11, .noMemoryCard), (255, .remoteShooting), (7, .other(7))]
+    @Test(arguments: [(11, .other(11)), (255, .remoteShooting)]
         as [(UInt8, SonyCameraRefusalReason)])
     func refusingToStream(code: UInt8, reason: SonyCameraRefusalReason) async throws {
         camera.url = url
