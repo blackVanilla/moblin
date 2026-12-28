@@ -43,6 +43,7 @@ enum SettingsQuickButtonType: String, Codable, CaseIterable {
     case djiDevices = "DJI devices"
     case portrait = "Portrait"
     case goPro = "GoPro"
+    case sonyCameras = "Sony cameras"
     case replay = "Replay"
     case connectionPriorities = "Connection priorities"
     case instantReplay = "Instant replay"
@@ -159,6 +160,8 @@ enum SettingsQuickButtonType: String, Codable, CaseIterable {
             String(localized: "DJI devices")
         case .goPro:
             String(localized: "GoPro")
+        case .sonyCameras:
+            String(localized: "Sony cameras")
         case .interactiveChat:
             String(localized: "Scrollable chat")
         case .autoSceneSwitcher:

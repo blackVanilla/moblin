@@ -104,6 +104,7 @@ extension Model {
         loadFaceBackgroundImage()
         reloadDjiDevicesAfterSettingsImport()
         reloadGoProDevicesAfterSettingsImport()
+        reloadSonyCamerasAfterSettingsImport()
         reloadHttpProxyServer()
         updateShowTaps()
         updateMacGlobalHotkeys()

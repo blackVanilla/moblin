@@ -205,6 +205,11 @@ private struct MenuView: View {
                 QuickButtonGoProView(goProState: model.goPro, goPro: model.database.goPro)
                     .navigationBarTitleDisplayMode(.inline)
             }
+        case .sonyCameras:
+            NavigationStack {
+                QuickButtonSonyCamerasView(model: model, sonyCameras: model.database.sonyCameras)
+                    .navigationBarTitleDisplayMode(.inline)
+            }
         case .connectionPriorities:
             NavigationStack {
                 StreamSrtConnectionPriorityView(stream: model.stream)

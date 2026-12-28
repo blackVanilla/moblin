@@ -1,0 +1,159 @@
+import Foundation
+
+enum SettingsSonyCameraResolution: String, CaseIterable, Codable {
+    case r2160p = "2160p"
+    case r1440p = "1440p"
+    case r1080p = "1080p"
+    case r720p = "720p"
+
+    init(from decoder: any Decoder) throws {
+        self = try Self(rawValue: decoder.singleValueContainer().decode(RawValue.self)) ?? .r1080p
+    }
+
+    func toSonyCamera() -> UInt8 {
+        switch self {
+        case .r2160p:
+            1
+        case .r1440p:
+            2
+        case .r1080p:
+            3
+        case .r720p:
+            4
+        }
+    }
+}
+
+enum SettingsSonyCameraFps: String, CaseIterable, Codable {
+    case low = "Low"
+    case high = "High"
+
+    init(from decoder: any Decoder) throws {
+        self = try Self(rawValue: decoder.singleValueContainer().decode(RawValue.self)) ?? .low
+    }
+
+    func toString() -> String {
+        switch self {
+        case .low:
+            "25/30"
+        case .high:
+            "50/60"
+        }
+    }
+
+    func toSonyCamera(choice: SonyCameraChoice) -> UInt8? {
+        let values: [UInt8] = switch self {
+        case .low:
+            [3, 4, 1, 2]
+        case .high:
+            [1, 2, 3, 4]
+        }
+        return values.first { choice.isSupported($0) }
+    }
+}
+
+let sonyCameraBitrates: [UInt32] = [
+    38_000_000,
+    30_000_000,
+    25_000_000,
+    20_000_000,
+    15_000_000,
+    12_000_000,
+    9_000_000,
+    6_000_000,
+    4_500_000,
+    3_000_000,
+    1_500_000,
+]
+
+class SettingsSonyCamera: Codable, Identifiable, ObservableObject, Named {
+    static let baseName = String(localized: "My camera")
+    var id: UUID = .init()
+    @Published var name: String = baseName
+    @Published var bluetoothPeripheralName: String?
+    @Published var bluetoothPeripheralId: UUID?
+    @Published var serverRtmpStreamId: UUID = .init()
+    @Published var resolution: SettingsSonyCameraResolution = .r1080p
+    @Published var fps: SettingsSonyCameraFps = .low
+    @Published var bitrate: UInt32 = 6_000_000
+    @Published var autoRestartStream: Bool = false
+    @Published var isStarted: Bool = false
+    @Published var url: String = ""
+    @Published var state: SonyCameraDeviceState?
+    @Published var batteryPercentage: Int?
+    let autoRestartStreamTimer = MainTimer()
+
+    init() {}
+
+    enum CodingKeys: CodingKey {
+        case id
+        case name
+        case bluetoothPeripheralName
+        case bluetoothPeripheralId
+        case serverRtmpStreamId
+        case resolution
+        case fps
+        case bitrate
+        case autoRestartStream
+        case isStarted
+        case url
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(.id, id)
+        try container.encode(.name, name)
+        try container.encode(.bluetoothPeripheralName, bluetoothPeripheralName)
+        try container.encode(.bluetoothPeripheralId, bluetoothPeripheralId)
+        try container.encode(.serverRtmpStreamId, serverRtmpStreamId)
+        try container.encode(.resolution, resolution)
+        try container.encode(.fps, fps)
+        try container.encode(.bitrate, bitrate)
+        try container.encode(.autoRestartStream, autoRestartStream)
+        try container.encode(.isStarted, isStarted)
+        try container.encode(.url, url)
+    }
+
+    required init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = container.decode(.id, UUID.self, .init())
+        name = container.decode(.name, String.self, Self.baseName)
+        bluetoothPeripheralName = try? container.decode(String.self, forKey: .bluetoothPeripheralName)
+        bluetoothPeripheralId = try? container.decode(UUID.self, forKey: .bluetoothPeripheralId)
+        serverRtmpStreamId = container.decode(.serverRtmpStreamId, UUID.self, .init())
+        resolution = container.decode(.resolution, SettingsSonyCameraResolution.self, .r1080p)
+        fps = container.decode(.fps, SettingsSonyCameraFps.self, .low)
+        bitrate = container.decode(.bitrate, UInt32.self, 6_000_000)
+        autoRestartStream = container.decode(.autoRestartStream, Bool.self, false)
+        isStarted = container.decode(.isStarted, Bool.self, false)
+        url = container.decode(.url, String.self, "")
+    }
+
+    func canStartLive() -> Bool {
+        bluetoothPeripheralId != nil
+    }
+
+    func streamSettings() -> SonyCameraStreamSettings {
+        .init(resolution: resolution, fps: fps, bitrate: bitrate)
+    }
+}
+
+class SettingsSonyCameras: Codable, ObservableObject {
+    @Published var devices: [SettingsSonyCamera] = []
+
+    init() {}
+
+    enum CodingKeys: CodingKey {
+        case devices
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(.devices, devices)
+    }
+
+    required init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        devices = container.decode(.devices, [SettingsSonyCamera].self, [])
+    }
+}

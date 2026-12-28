@@ -565,6 +565,13 @@ func settingsSearchItems(model: Model, database: Database) -> [SettingsSearchIte
     ) {
         GoProSettingsView()
     }
+    builder.add(String(localized: "Sony cameras"),
+                [],
+                "camera",
+                searchKeywords("Camera", "Bluetooth") + ["sony", "alpha"])
+    {
+        SonyCamerasSettingsView(model: model, sonyCameras: database.sonyCameras)
+    }
     builder.add(String(localized: "Cat printers"),
                 [],
                 "pawprint",

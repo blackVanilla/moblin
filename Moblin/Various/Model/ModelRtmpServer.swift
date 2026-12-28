@@ -45,6 +45,7 @@ extension Model {
         media.addBufferedAudio(cameraId: stream.id, name: camera, latency: latency)
         markDjiIsStreamingIfNeeded(rtmpServerStreamId: stream.id)
         markGoProIsStreamingIfNeeded(rtmpServerStreamId: stream.id)
+        markSonyCameraIsStreamingIfNeeded(rtmpServerStreamId: stream.id)
     }
 
     private func handleRtmpServerPublishStop(streamKey: String, reason: String) {
@@ -76,6 +77,9 @@ extension Model {
                 continue
             }
             restartGoProLiveStreamIfNeededAfterDelay(device: device)
+        }
+        for device in database.sonyCameras.devices where device.serverRtmpStreamId == stream.id {
+            restartSonyCameraLiveStreamIfNeededAfterDelay(device: device)
         }
     }
 
