@@ -60,6 +60,11 @@ class ByteWriter {
         writeUInt32(UInt32(value & 0xFFFF_FFFF))
     }
 
+    func writeUInt64Le(_ value: UInt64) {
+        writeUInt32Le(UInt32(value & 0xFFFF_FFFF))
+        writeUInt32Le(UInt32((value >> 32) & 0xFFFF_FFFF))
+    }
+
     func writeInt32(_ value: Int32) {
         writeBytes(value.bigEndian.data)
     }
