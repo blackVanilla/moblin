@@ -6565,6 +6565,36 @@
         }
       }
     },
+    "%@ (interval)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (таймлапс)"
+          }
+        }
+      }
+    },
+    "%@ (movie)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (видео)"
+          }
+        }
+      }
+    },
+    "%@ (S&Q)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (S&Q)"
+          }
+        }
+      }
+    },
     "%@ %@" : {
       "localizations" : {
         "de" : {

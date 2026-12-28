@@ -107,17 +107,21 @@ private func formatSonyCameraIso(_ number: Int64) -> String {
 }
 
 private func formatSonyCameraExposureMode(_ number: Int64) -> String {
-    switch number & 0xFFFF {
-    case 0x0001, 0x8053:
-        "M"
-    case 0x0002, 0x8050:
-        "P"
-    case 0x0003, 0x8051:
-        "A"
-    case 0x0004, 0x8052:
-        "S"
-    case 0x8000, 0x8054:
-        String(localized: "Auto")
+    let modes = ["P", "A", "S", "M", String(localized: "Auto")]
+    let mode = number & 0xFFFF
+    return switch mode {
+    case 0x0001:
+        modes[3]
+    case 0x0002 ... 0x0004:
+        modes[Int(mode - 0x0002)]
+    case 0x8000:
+        modes[4]
+    case 0x8050 ... 0x8054:
+        String(localized: "\(modes[Int(mode - 0x8050)]) (movie)")
+    case 0x8059 ... 0x805D:
+        String(localized: "\(modes[Int(mode - 0x8059)]) (S&Q)")
+    case 0x8083 ... 0x8087:
+        String(localized: "\(modes[Int(mode - 0x8083)]) (interval)")
     default:
         formatSonyCameraUnknownValue(number)
     }
