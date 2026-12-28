@@ -12,6 +12,8 @@ func formatSonyCameraState(_ state: SonyCameraDeviceState?) -> String {
         String(localized: "Pairing failed")
     case .configuring:
         String(localized: "Configuring")
+    case .waitingForWifiOff:
+        String(localized: "Turn off WiFi on the camera")
     case .waitingForWifiOn:
         String(localized: "Turn on WiFi on the camera")
     case .waitingForRemoteShootingOff:
@@ -339,7 +341,8 @@ private struct SonyCameraDestinationSettingsView: View {
             Text("Destination")
         } footer: {
             Text("""
-            Moblin writes the URL and stream key to the camera when you start the live stream.
+            Moblin writes the URL and stream key to the camera when you start the live stream. Some cameras \
+            only accept a new URL when their WiFi is off. Moblin then asks you to turn it off and on again.
 
             The camera cannot stream when Remote Shooting is on in Cnct./Remote Sht. in its network menu.
             """)
