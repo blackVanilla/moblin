@@ -154,6 +154,13 @@ extension Model: SonyCameraDeviceDelegate {
         let previousState = device.state
         device.state = state
         switch state {
+        case .streaming, .failed, .refusingToStream:
+            writeFileLogToFile()
+            flushFileLogToFile()
+        default:
+            break
+        }
+        switch state {
         case .pairing:
             makeToast(
                 title: String(localized: "Pairing with \(device.name)"),

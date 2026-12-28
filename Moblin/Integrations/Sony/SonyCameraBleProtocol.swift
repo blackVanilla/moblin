@@ -6,6 +6,7 @@ nonisolated(unsafe) let sonyCameraPairingServiceId = CBUUID(string: "8000EE00-EE
 nonisolated(unsafe) let sonyCameraTunnelServiceId = CBUUID(string: "8000BB00-BB00-FFFF-FFFF-FFFFFFFFFFFF")
 nonisolated(unsafe) let sonyCameraControlId = CBUUID(string: "CC02")
 nonisolated(unsafe) let sonyCameraStatusId = CBUUID(string: "CC09")
+nonisolated(unsafe) let sonyCameraMediaId = CBUUID(string: "CC0F")
 nonisolated(unsafe) let sonyCameraBatteryId = CBUUID(string: "CC10")
 nonisolated(unsafe) let sonyCameraNetworkId = CBUUID(string: "CCA1")
 nonisolated(unsafe) let sonyCameraPairingCommandId = CBUUID(string: "EE01")
@@ -145,52 +146,16 @@ struct SonyCameraBitrate: Equatable {
 }
 
 enum SonyCameraRefusalReason: Equatable {
-    case noMemoryCard
-    case memoryCard
-    case lens
-    case temperature
     case remoteShooting
     case other(UInt8)
 
     init(response: Data) {
         let code = response.dropFirst().first ?? 0
-        self = switch code {
-        case 3 ... 6, 9 ... 10:
-            .lens
-        case 8:
-            .temperature
-        case 11:
-            .noMemoryCard
-        case 12 ... 22, 25:
-            .memoryCard
-        case 255:
-            .remoteShooting
-        default:
-            .other(code)
-        }
-    }
-
-    func isSpecific() -> Bool {
-        switch self {
-        case .noMemoryCard, .memoryCard, .lens, .temperature:
-            true
-        case .remoteShooting, .other:
-            false
-        }
+        self = code == 255 ? .remoteShooting : .other(code)
     }
 
     func toString() -> String {
         switch self {
-        case .noMemoryCard:
-            String(localized: """
-            Insert a memory card in the camera, or turn off Movie Rec During Streaming in its network menu
-            """)
-        case .memoryCard:
-            String(localized: "Check the memory card in the camera")
-        case .lens:
-            String(localized: "Check the lens on the camera")
-        case .temperature:
-            String(localized: "The camera is too hot")
         case .remoteShooting:
             String(localized: "Check that Remote Shooting is off on the camera")
         case let .other(code):

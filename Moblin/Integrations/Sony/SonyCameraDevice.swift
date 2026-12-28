@@ -456,7 +456,9 @@ final class SonyCameraDevice {
             try await enableStreamingMode(runId: runId)
             try checkIsCurrent(runId)
             setState(.startingStream)
-            try await set(.streaming, Data([sonyCameraOn]))
+            if !isStreaming {
+                try await set(.streaming, Data([sonyCameraOn]))
+            }
         }
         startTimer.startSingleShot(timeout: startStreamingTimeout) { [weak self] in
             self?.events?.yield(.timeout)
@@ -506,15 +508,54 @@ final class SonyCameraDevice {
                     throw error
                 }
                 let reason = SonyCameraRefusalReason(response: error.response)
-                if attempt >= (reason.isSpecific() ? 2 : silentStreamingModeAttempts),
-                   state != .refusingToStream(reason)
-                {
+                if attempt == 2 {
+                    await logDiagnostics()
+                    if try await isStartedWithoutStreamingMode() {
+                        return
+                    }
+                }
+                if attempt >= silentStreamingModeAttempts, state != .refusingToStream(reason) {
                     logger.info("sony-camera: Streaming mode not enabled: \(error)")
                     setState(.refusingToStream(reason))
                 }
             }
             attempt += 1
             try await stayAwakeAndSleep(runId: runId)
+        }
+    }
+
+    private func isStartedWithoutStreamingMode() async throws -> Bool {
+        let response = try await send(
+            .set,
+            SonyCameraTunnelSetType.streaming.rawValue,
+            Data([sonyCameraOn])
+        )
+        logger.info("sony-camera: Start without streaming mode gave \(response.hexString())")
+        return response.first == 0
+    }
+
+    private func logDiagnostics() async {
+        for (name, id) in [
+            ("status", sonyCameraStatusId),
+            ("media", sonyCameraMediaId),
+            ("battery", sonyCameraBatteryId),
+        ] {
+            let value = await (try? connection.read(id).hexString()) ?? "error"
+            logger.info("sony-camera: Diagnostics \(name) \(value)")
+        }
+        for (type, body) in [
+            (2, [0xFF, 0xFF]), (2, [0, 1]), (2, [0, 2]), (2, [0, 3]), (2, [0, 4]),
+            (3, []), (3, [0xFF, 0xFF]), (3, [0, 1]), (3, [0, 2]),
+            (4, []), (5, []), (6, []), (8, []), (9, []), (10, []), (11, []), (12, []), (13, []),
+            (17, []), (19, []), (20, []), (21, []),
+        ] as [(UInt32, [UInt8])] {
+            let value: String
+            do {
+                value = try await get(type: type, body: Data(body)).hexString()
+            } catch {
+                value = "error \((error as NSError).code)"
+            }
+            logger.info("sony-camera: Diagnostics get \(type) \(Data(body).hexString()) \(value)")
         }
     }
 
@@ -576,10 +617,14 @@ final class SonyCameraDevice {
     }
 
     private func get(_ type: SonyCameraTunnelGetType) async throws -> Data {
-        let request = SonyCameraTunnelFrame(operation: .get, type: type.rawValue, sessionId: sessionId)
+        try await get(type: type.rawValue, body: Data())
+    }
+
+    private func get(type: UInt32, body: Data) async throws -> Data {
+        let request = SonyCameraTunnelFrame(operation: .get, type: type, sessionId: sessionId, body: body)
         try await connection.write(sonyCameraTunnelGetId, request.pack())
         let response = try await SonyCameraTunnelFrame(data: connection.read(getResponseId))
-        guard response.operation == .get, response.type == type.rawValue else {
+        guard response.operation == .get, response.type == type else {
             throw "Unexpected Sony camera response to get \(type)"
         }
         return response.body
