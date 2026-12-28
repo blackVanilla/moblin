@@ -27,6 +27,14 @@ func formatSonyCameraState(_ state: SonyCameraDeviceState?) -> String {
     }
 }
 
+private func formatSonyCameraNetwork(_ network: SonyCameraNetwork) -> String {
+    if !network.isOn {
+        String(localized: "Off")
+    } else {
+        network.ssid ?? String(localized: "On")
+    }
+}
+
 private struct SonyCameraScannerSettingsView: View {
     @EnvironmentObject var model: Model
     @ObservedObject private var scanner: SonyCameraScanner = .shared
@@ -75,6 +83,7 @@ struct SonyCameraSelectDeviceSettingsView: View {
                     device.bluetoothPeripheralName = discoveredDevice.name
                     device.url = ""
                     device.writtenStreamKey = nil
+                    device.network = nil
                 }
             } label: {
                 GrayTextView(text: device.bluetoothPeripheralName ?? String(localized: "Select device"))
@@ -97,6 +106,9 @@ private struct SonyCameraConnectionSettingsView: View {
             }
             if let batteryPercentage = device.batteryPercentage {
                 TextItemLocalizedView(name: "Battery", value: "\(batteryPercentage)%")
+            }
+            if let network = device.network {
+                TextItemLocalizedView(name: "WiFi", value: formatSonyCameraNetwork(network))
             }
             TextButtonView("Read from camera") {
                 model.readSonyCameraUrl(device: device)

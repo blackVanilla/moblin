@@ -97,6 +97,7 @@ class SettingsSonyCamera: Codable, Identifiable, ObservableObject, Named {
     @Published var url: String = ""
     @Published var state: SonyCameraDeviceState?
     @Published var batteryPercentage: Int?
+    @Published var network: SonyCameraNetwork?
     let autoRestartStreamTimer = MainTimer()
 
     init() {}

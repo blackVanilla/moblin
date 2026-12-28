@@ -198,6 +198,13 @@ extension Model: SonyCameraDeviceDelegate {
     func sonyCameraDeviceBattery(_ sonyCameraDevice: SonyCameraDevice, percentage: Int) {
         getSonyCameraSettings(sonyCameraDevice)?.batteryPercentage = percentage
     }
+
+    func sonyCameraDeviceNetwork(_ sonyCameraDevice: SonyCameraDevice, network: SonyCameraNetwork) {
+        guard let device = getSonyCameraSettings(sonyCameraDevice), device.network != network else {
+            return
+        }
+        device.network = network
+    }
 }
 
 private let sonyUsbCameraLatency = 0.2

@@ -228,13 +228,15 @@ struct SonyCameraBleProtocolSuite {
     }
 
     @Test(arguments: [
-        ("0400000201", false),
-        ("0900000202046e756c6c", true),
+        ("0400000201", .init(isOn: false, ssid: nil)),
+        ("0900000202046e756c6c", .init(isOn: true, ssid: nil)),
+        ("090000020204486f6d65", .init(isOn: true, ssid: "Home")),
+        ("080000020204486f6d", .init(isOn: true, ssid: nil)),
         ("0400", nil),
         ("", nil),
-    ] as [(String, Bool?)])
-    func wifiOn(hexString: String, expected: Bool?) throws {
+    ] as [(String, SonyCameraNetwork?)])
+    func network(hexString: String, expected: SonyCameraNetwork?) throws {
         let data = try Data(hexString: hexString)
-        #expect(parseSonyCameraIsWifiOn(data: data) == expected)
+        #expect(SonyCameraNetwork(data: data) == expected)
     }
 }
